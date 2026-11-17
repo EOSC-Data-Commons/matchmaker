@@ -104,7 +104,8 @@ export const DataplayerPage = () => {
     const {
         debouncedSearch,
         queryToolResults: toolSearchResults,
-        searchError
+        searchError,
+        toolRegistryUrl
     } = useSearchTextToQueryTool(toolSearchText);
 
     // Once the user types a search, the list shows its results instead of the suggestions, and
@@ -369,6 +370,7 @@ export const DataplayerPage = () => {
                                     queryToolResults={queryToolResults}
                                     handleToolSelect={handleToolSelect}
                                     searchError={isTextSearch ? searchError : null}
+                                    toolRegistryUrl={isTextSearch ? toolRegistryUrl : null}
                                     matchError={isTextSearch ? null : toolMatchError}
                                     onRetryMatch={retryToolMatch}
                                 />
