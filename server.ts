@@ -12,7 +12,6 @@ import {
     getDataplayerClient,
     getToolSrcClient,
     grpcErrorToHttpStatus,
-    extractRocrateFromError,
     launchTool,
     GetArtifactRequest,
     GetToolRequest,
@@ -29,6 +28,7 @@ import {matchText} from "./src/lib/datasetCache";
 import {signPreviewUrl, verifyPreviewUrl} from "./src/lib/server/previewSigning";
 import {isSafePublicUrl, resolvesToPublicAddress} from "./src/lib/server/previewUrlGuard";
 import {isLoginPath, withIdpHint} from "./src/lib/server/idpHint";
+import {splitLaunchError} from "./src/lib/server/launchError";
 
 import type {
     ApiKeysResponse,
@@ -252,12 +252,15 @@ app.post("/api/coordinator/start-task", async (req, res) => {
         // 3️⃣ Return task ID for SSE tracking
         res.json(taskId);
     } catch (err) {
-        console.error(err);
-        const rocrate = extractRocrateFromError(err);
-        res.status(500).json({
-            error: err instanceof Error ? err.message : String(err),
-            rocrate: rocrate ?? null,
-        });
+        // A launch the dispatcher rejected carries the RO-Crate it was sent. Reply with the
+        // reason and the crate as separate fields, and keep the crate out of the log.
+        const {message, rocrate} = splitLaunchError(err);
+        if (rocrate) {
+            console.error(`start-task failed, RO-Crate returned to the client: ${message}`);
+        } else {
+            console.error(err);
+        }
+        res.status(500).json({error: message, rocrate});
     }
 });
 

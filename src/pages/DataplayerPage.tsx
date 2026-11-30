@@ -6,7 +6,7 @@ import {useAuth} from '@/hooks/useAuth.ts';
 import {loginWithReturn} from '@/lib/authRedirect.ts';
 import dataCommonsIconBlue from '@/assets/data-commons-icon-blue.svg';
 import {DispatchResult, FileMeta, TaskState, TaskStatus, TypedValue} from '@/types/dataplayerTypes';
-import {fetchFilesMetaByDatasetHandle} from '@/lib/coordinatorApi';
+import {fetchFilesMetaByDatasetHandle, LaunchTaskError} from '@/lib/coordinatorApi';
 import {DataplayInput} from '@/components/DataplayInput';
 
 import {
@@ -222,8 +222,7 @@ export const DataplayerPage = () => {
 
                 onError: (err) => {
                     console.error(err);
-                    const rocrate = (err as { rocrate?: string } | null)?.rocrate ?? null;
-                    setRocrateDownload(rocrate);
+                    setRocrateDownload(err instanceof LaunchTaskError ? err.rocrate : null);
                     setStatusMessage(err instanceof Error ? err.message : "Failed to launch the tool. Please try again.");
                     setStatusType("EXCEPTION");
                     // Stay on the monitoring step so the EXCEPTION is actually rendered.
@@ -234,8 +233,6 @@ export const DataplayerPage = () => {
             }, toolConfig?.name ?? selectedToolId, datasetRef);
         } catch (err) {
             console.error(err);
-            const rocrate = (err as { rocrate?: string } | null)?.rocrate ?? null;
-            setRocrateDownload(rocrate);
             setStatusMessage(err instanceof Error ? err.message : "Unknown error");
             setStatusType("EXCEPTION");
             setCurrentStep("monitoring");
