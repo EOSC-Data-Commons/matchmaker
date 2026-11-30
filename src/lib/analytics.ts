@@ -167,6 +167,8 @@ export interface EventCatalogue {
         dataset_analysed: string;
         step_back: 'reselect_tool' | 'back_to_config' | 'start_over';
         file_downloaded: PreviewKindName;
+        /** Name: tool name. The user downloaded the RO-Crate of a launch the dispatcher rejected. */
+        rocrate_downloaded: string;
     };
     'File Preview': {
         opened: PreviewKindName;
