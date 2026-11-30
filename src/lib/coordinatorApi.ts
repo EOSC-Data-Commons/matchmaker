@@ -98,35 +98,35 @@ export async function getToolById(toolId: string): Promise<ToolConfig> {
     return config;
 }
 
-/** Root of the tool-registry API, used to build a direct link when the
- *  coordinator can't reach it. */
-export const TOOL_REGISTRY_ROOT = "https://tools-registry.eosc-data-commons.eu/api/v1";
-
-/** Direct tool-registry search URL for a query, to let the user probe it by hand. */
-export function toolRegistrySearchUrl(query: string): string {
-    return `${TOOL_REGISTRY_ROOT}/tools/search?q=${encodeURIComponent(query)}`;
-}
-
-/** Thrown when the tool-registry could not be reached through the coordinator,
- *  carrying the direct search URL so the UI can offer a "test it yourself" link. */
+/** Thrown when the coordinator reached out to the tool registry but got no usable answer.
+ *  `url` is the request the coordinator sent, when the server could tell, so the UI can
+ *  offer it as a link to the registry's own response. */
 export class ToolRegistryUnavailableError extends Error {
-    constructor(public readonly url: string) {
-        super("The tool registry service is currently unavailable. Please try again in a moment.");
+    constructor(public readonly url: string | null) {
+        super("The tool registry did not answer this search. Please try again in a moment.");
         this.name = "ToolRegistryUnavailableError";
     }
 }
 
-function isToolRegistryUnavailable(status: number, lowerDetail: string): boolean {
-    return status === 502 || status === 503 || status === 504 ||
-        lowerDetail.includes("cancelled") || lowerDetail.includes("unavailable");
+/** The JSON error body of a failed coordinator call. Read once: a response body can only be consumed once. */
+interface CoordinatorErrorBody {
+    detail: string;
+    /** Set by the tool search route when the registry, not the coordinator, failed. */
+    registryFailed: boolean;
+    registryUrl: string | null;
 }
 
-async function readErrorDetail(res: Response): Promise<string> {
+async function readErrorBody(res: Response): Promise<CoordinatorErrorBody> {
     try {
         const body = await res.json();
-        return typeof body?.error === "string" ? body.error : "";
+        return {
+            detail: typeof body?.error === "string" ? body.error : "",
+            registryFailed: body?.registryFailed === true,
+            registryUrl: typeof body?.registryUrl === "string" ? body.registryUrl : null,
+        };
     } catch {
-        return "";
+        // non-JSON body (e.g. proxy "Proxy error" text); the caller falls back to the status
+        return {detail: "", registryFailed: false, registryUrl: null};
     }
 }
 
@@ -136,16 +136,15 @@ async function readErrorDetail(res: Response): Promise<string> {
  * cancelled" when the upstream tool-registry service crashes mid-request), which
  * is meaningless to an end user — so map the known cases to plain language.
  */
-async function coordinatorErrorMessage(res: Response, fallback: string): Promise<string> {
-    const detail = await readErrorDetail(res);
+function coordinatorErrorMessage(res: Response, detail: string, fallback: string): string {
     const lower = detail.toLowerCase();
-    if (isToolRegistryUnavailable(res.status, lower)) {
+    if (res.status === 502 || res.status === 503 || res.status === 504 ||
+        lower.includes("cancelled") || lower.includes("unavailable")) {
         return "The tool registry service is currently unavailable. Please try again in a moment.";
     }
-    // Catch-all for raw gRPC/backend internals — "5 NOT_FOUND: not find tool,
-    // search_tools_by_text, error decoding response body for url (...)" and the
-    // like. These leak implementation details and are meaningless to users, so
-    // never surface them verbatim regardless of the exact error shape.
+    // Catch-all for raw gRPC/backend internals — "5 NOT_FOUND: ..." and the like.
+    // These leak implementation details and are meaningless to users, so never
+    // surface them verbatim regardless of the exact error shape.
     if (res.status >= 500 ||
         lower.includes("not_found") || lower.includes("not found") ||
         lower.includes("error decoding") ||
@@ -161,11 +160,11 @@ async function coordinatorErrorMessage(res: Response, fallback: string): Promise
 export async function searchToolsByText(text: string): Promise<Record<string, ToolConfig>> {
     const res = await fetch(`/api/coordinator/tool/search?q=${encodeURIComponent(text)}`);
     if (!res.ok) {
-        const detail = await readErrorDetail(res);
-        if (isToolRegistryUnavailable(res.status, detail.toLowerCase())) {
-            throw new ToolRegistryUnavailableError(toolRegistrySearchUrl(text));
+        const body = await readErrorBody(res);
+        if (body.registryFailed) {
+            throw new ToolRegistryUnavailableError(body.registryUrl);
         }
-        throw new Error(await coordinatorErrorMessage(res, "Failed to search tools"));
+        throw new Error(coordinatorErrorMessage(res, body.detail, "Failed to search tools"));
     }
 
     const tools: Record<string, ToolConfig> = await res.json();

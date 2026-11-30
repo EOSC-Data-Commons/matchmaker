@@ -2,8 +2,58 @@ import {describe, expect, it} from "vitest";
 import {http, HttpResponse} from "msw";
 import {server} from "@/test/msw/server";
 
-import {LaunchTaskError, startLaunchTask} from "./coordinatorApi";
+import {LaunchTaskError, searchToolsByText, startLaunchTask, ToolRegistryUnavailableError} from "./coordinatorApi";
 import type {UserInfo} from "@/types/user.ts";
+
+describe("searchToolsByText", () => {
+    const searchFails = (body: unknown, status: number) =>
+        server.use(http.get("/api/coordinator/tool/search", () =>
+            typeof body === "string"
+                ? new HttpResponse(body, {status})
+                : HttpResponse.json(body, {status}),
+        ));
+    const searchError = () => searchToolsByText("fasta").then(() => null, (e: unknown) => e);
+
+    it("offers the registry request when the registry did not answer", async () => {
+        const url = "https://tool-registry-api.example.org/api/v1/tools/search?q=fasta&limit=6";
+        searchFails({error: "5 NOT_FOUND: ...", registryFailed: true, registryUrl: url}, 502);
+
+        const err = await searchError();
+        expect(err).toBeInstanceOf(ToolRegistryUnavailableError);
+        expect((err as ToolRegistryUnavailableError).url).toBe(url);
+    });
+
+    it("reports a registry failure without a link when the request is unknown", async () => {
+        searchFails({error: "5 NOT_FOUND: ...", registryFailed: true, registryUrl: null}, 502);
+
+        const err = await searchError();
+        expect(err).toBeInstanceOf(ToolRegistryUnavailableError);
+        expect((err as ToolRegistryUnavailableError).url).toBeNull();
+    });
+
+    it("reads the error body once, so a gRPC detail still maps to plain language", async () => {
+        searchFails({error: "5 NOT_FOUND: not find tool, get_tool"}, 404);
+
+        const err = await searchError();
+        expect(err).not.toBeInstanceOf(ToolRegistryUnavailableError);
+        expect((err as Error).message).toBe("No tools matched — try a different search term.");
+    });
+
+    it("keeps a plain detail from the server", async () => {
+        searchFails({error: "query too long"}, 400);
+        expect(((await searchError()) as Error).message).toBe("Failed to search tools: query too long");
+    });
+
+    it("calls an unreachable coordinator unavailable, without a registry link", async () => {
+        searchFails("Proxy error", 503);
+
+        const err = await searchError();
+        expect(err).not.toBeInstanceOf(ToolRegistryUnavailableError);
+        expect((err as Error).message).toBe(
+            "The tool registry service is currently unavailable. Please try again in a moment.",
+        );
+    });
+});
 
 const USER = {sub: "u1", email: "user@example.org"} as UserInfo;
 const launch = () => startLaunchTask(USER, "tool-1", "https://doi.org/10.1234/x", "A dataset", {}, {});

@@ -131,10 +131,11 @@ export const ToolSelectionStep = ({
                 />
             </div>
 
-            {toolRegistryUrl ? (
+            {searchError && toolRegistryUrl ? (
                 <div className="mb-6 p-3 sm:p-4 bg-amber-50 rounded-lg border border-amber-200">
-                    <p className="text-sm sm:text-base text-amber-800 font-light">
-                        The tool registry could not be reached. Please test it directly to search for tools:
+                    <p className="text-sm sm:text-base text-amber-800 font-light wrap-break-word">{searchError}</p>
+                    <p className="mt-1 text-sm sm:text-base text-amber-800 font-light">
+                        You can send the same request to the registry yourself to see its response:
                     </p>
                     <a
                         href={toolRegistryUrl}
