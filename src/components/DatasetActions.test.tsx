@@ -57,6 +57,16 @@ describe("DatasetActions", () => {
             return new URL(url, "http://localhost").searchParams;
         };
 
+        it("passes the title but never the description, which the server looks up by id", async () => {
+            const user = userEvent.setup();
+            renderActions(makeDataset({title: "Ocean Temperatures 2023", description: "x".repeat(20_000)}), {isLoggedIn: true});
+
+            await user.click(screen.getByRole("button", {name: /View dataset/}));
+            const params = openedParams();
+            expect(params.get("title")).toBe("Ocean Temperatures 2023");
+            expect(params.has("description")).toBe(false);
+        });
+
         it("passes the filedb record identifier and its endpoint to the data player", async () => {
             const user = userEvent.setup();
             renderActions(makeDataset({

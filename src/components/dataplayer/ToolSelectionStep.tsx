@@ -41,7 +41,7 @@ export function ToolResultSelect({
             {isToolsLoading ? (
                 <div className="col-span-full text-center py-8 text-eosc-gray font-light bg-white rounded-lg border border-eosc-border flex items-center justify-center gap-3 min-h-[75px]">
                     <LoaderIcon className="h-5 w-5 text-blue-600 animate-spin shrink-0"/>
-                    Finding tools matching your dataset description...
+                    Finding tools that match this dataset…
                 </div>
             ) : Object.entries(results).length === 0 ? (
                         <div
@@ -72,7 +72,6 @@ export function ToolResultSelect({
                             trackEvent('Data Player', 'tool_selected', config.name || key, index + 1);
                             void handleToolSelect(key);
                         }}
-                        disabled={isToolsLoading}
                         className="p-5 bg-white border border-eosc-border flex flex-col items-start rounded-xl hover:bg-gray-50 hover:border-eosc-light-blue transition-colors text-left disabled:opacity-50 disabled:cursor-not-allowed h-full w-full overflow-hidden cursor-pointer"
                     >
                         <h3 className="text-base sm:text-lg font-light text-eosc-text mb-2 wrap-break-word w-full">{config.name}</h3>
@@ -100,7 +99,9 @@ interface ToolSelectionStepProps {
     queryToolResults: Record<string, ToolConfig>;
     handleToolSelect: (key: string) => Promise<void>;
     searchError: string | null;
-    selectedToolId: string | null;
+    /** Why the suggested tools could not be fetched, while no search is typed. */
+    matchError: string | null;
+    onRetryMatch: () => void;
 }
 
 export const ToolSelectionStep = ({
@@ -110,7 +111,8 @@ export const ToolSelectionStep = ({
                                       queryToolResults,
                                       handleToolSelect,
                                       searchError,
-                                      selectedToolId
+                                      matchError,
+                                      onRetryMatch,
                                   }: ToolSelectionStepProps) => {
     return (
         <div className="w-full">
@@ -130,6 +132,20 @@ export const ToolSelectionStep = ({
             {searchError && (
                 <div className="mb-6 p-3 sm:p-4 bg-red-50 rounded-lg border border-red-200">
                     <p className="text-sm sm:text-base text-red-900 font-light wrap-break-word">{searchError}</p>
+                </div>
+            )}
+
+            {matchError && (
+                <div className="mb-6 p-3 sm:p-4 bg-red-50 rounded-lg border border-red-200">
+                    <p className="text-sm sm:text-base text-red-900 font-light">Could not suggest tools for this dataset.</p>
+                    <p className="mt-1 text-xs sm:text-sm text-red-800 font-light wrap-break-word">{matchError}</p>
+                    <button
+                        type="button"
+                        onClick={onRetryMatch}
+                        className="mt-2 sm:mt-3 text-xs sm:text-sm text-red-700 underline font-light cursor-pointer"
+                    >
+                        Try again
+                    </button>
                 </div>
             )}
 

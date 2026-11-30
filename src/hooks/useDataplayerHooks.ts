@@ -1,11 +1,10 @@
-import {useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState} from 'react';
 import {DispatchResult, FileMeta, TaskStatus, ToolConfig, TypedValue} from '@/types/dataplayerTypes';
 import {
     fetchFilesMetaByDatasetHandle,
     getDispatchResultById,
     getToolById,
-    matchToolsByFiles,
-    matchToolsByDescription,
+    matchToolsByDataset,
     searchToolsByText,
     startLaunchTask,
     taskStatusAsEventSource
@@ -177,71 +176,59 @@ export function useDataset(datasetHandle: string | null, enabled: boolean = true
     return {isFilesLoading, files, error, resetDataset};
 }
 
-export function useDescriptionToQueryTool(description: string) {
-    const [queryToolResults, setQueryToolResults] =
-        useState<Record<string, ToolConfig>>({});
-
-    const [isLoading, setIsLoading] = useState(!!description);
-
-    useEffect(() => {
-        if (!description) {
-            setIsLoading(false);
-            setQueryToolResults({});
-            return;
-        }
-
-        let cancelled = false;
-        setIsLoading(true);
-
-        async function load() {
-            try {
-                const tools = await matchToolsByDescription(description);
-
-                if (!cancelled) {
-                    setQueryToolResults(tools);
-                }
-            } catch (error) {
-                console.error("Failed to match tools:", error);
-            } finally {
-                if (!cancelled) {
-                    setIsLoading(false);
-                }
-            }
-        }
-
-        load();
-
-        return () => {
-            cancelled = true;
-        };
-    }, [description]);
-
-    return { queryToolResults, isLoading };
-}
-
 /**
- * @deprecated Using useDescriptionToQueryTool instead.
- * consider removing for release 1.1
+ * Tools suggested for a dataset, matched by the coordinator against the dataset's description,
+ * which the server reads from the search index by `datasetId`. Waits for `enabled` (a signed-in
+ * user) because every match costs an LLM call.
  */
-export function useFilesToQueryTool(files: FileMeta[]) {
-    const [queryToolResults, setQueryToolResults] = useState<Record<string, ToolConfig>>({});
+export function useDatasetToQueryTool(datasetId: string | null, enabled: boolean) {
+    const [attempt, setAttempt] = useState(0);
+    // The answer to one request, tagged with the dataset and attempt it was for, so a stale answer
+    // never shows and loading needs no state of its own.
+    const [answer, setAnswer] = useState<ToolMatchAnswer | null>(null);
+    const requestKey = datasetId ? `${attempt}:${datasetId}` : null;
 
     useEffect(() => {
-        if (files.length < 1) {
-            return;
-        }
+        if (!requestKey || !datasetId || !enabled) return;
 
-        async function load() {
-            const tools = await matchToolsByFiles(files);
-            setQueryToolResults(tools);
-            trackEvent('Data Player', 'tools_listed', 'file_match', Object.keys(tools).length);
-        }
+        const controller = new AbortController();
+        matchToolsByDataset(datasetId, controller.signal)
+            .then((tools) => {
+                if (controller.signal.aborted) return;
+                setAnswer({key: requestKey, tools, error: null});
+                // The count only: no dataset text is reported.
+                trackEvent('Data Player', 'tools_listed', 'description_match', Object.keys(tools).length);
+            })
+            .catch((err) => {
+                if (controller.signal.aborted) return;
+                console.error('Failed to match tools:', err);
+                setAnswer({key: requestKey, tools: NO_TOOLS, error: err instanceof Error ? err.message : String(err)});
+            });
 
-        load();
-    }, [files]);
+        // Cancels the request itself, not only its answer, so a closed page stops paying for it.
+        return () => controller.abort();
+    }, [requestKey, datasetId, enabled]);
 
-    return {queryToolResults};
+    const retry = useCallback(() => setAttempt((n) => n + 1), []);
+    const current = answer && answer.key === requestKey ? answer : null;
+
+    return {
+        queryToolResults: current?.tools ?? NO_TOOLS,
+        // Loading until this dataset's answer is in, from the first render on (the server's too),
+        // so the page hydrates with the spinner instead of a "No tools found." about to be replaced.
+        isLoading: !!requestKey && !current,
+        error: current?.error ?? null,
+        retry,
+    };
 }
+
+interface ToolMatchAnswer {
+    key: string;
+    tools: Record<string, ToolConfig>;
+    error: string | null;
+}
+
+const NO_TOOLS: Record<string, ToolConfig> = {};
 
 export function useSearchTextToQueryTool(toolSearchText: string) {
     const [debouncedSearch, setDebouncedSearch] = useState("");

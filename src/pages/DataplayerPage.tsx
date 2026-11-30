@@ -14,8 +14,7 @@ import {
     areAllParametersMapped,
     datasetFilesHandle,
     useDataset,
-    useFilesToQueryTool,
-    useDescriptionToQueryTool,
+    useDatasetToQueryTool,
     useSearchTextToQueryTool,
     useSelectedToolId,
 } from '@/hooks/useDataplayerHooks';
@@ -27,7 +26,6 @@ import {FilesList} from '@/components/dataplayer/FilesList';
 import {FairAssessmentCard} from '@/components/dataplayer/FairAssessmentCard';
 import useMatomo from '@/hooks/useMatomo.ts';
 import {datasetRefParam, repoCodeParam} from '@/lib/analytics.ts';
-import {getCachedDatasetMetadata} from '@/lib/datasetCache';
 
 export interface TaskStatusResponse {
     status: TaskStatus;
@@ -40,20 +38,8 @@ export type StepType = 'select-analysis' | 'map-files' | 'submitting' | 'monitor
 export const DataplayerPage = () => {
     const [searchParams] = useSearchParams();
 
+    const datasetTitle = searchParams.get('title');
     const datasetUrl = searchParams.get('datasetId');
-
-    // Retrieve dataset metadata from localStorage using the dataset identifier.
-    const datasetMetadata = useMemo(
-        () => getCachedDatasetMetadata(datasetUrl),
-        [datasetUrl]
-    );
-
-    const datasetTitle =
-        datasetMetadata?.title ?? searchParams.get('title');
-
-    const datasetDescription =
-        datasetMetadata?.description ?? searchParams.get('description');
-
     // The search page sends the DOI when the dataset has one. Older links (and any
     // opened before that change) only carry `datasetId`, which is often a DOI URL
     // anyway, so it is a usable fallback rather than a reason to hide the card. An
@@ -82,7 +68,6 @@ export const DataplayerPage = () => {
     // File management
     const [filesMapping, setFilesMapping] = useState<Record<string, [FileMeta, string]>>({});
     const [valueParametersMapping, setValueParametersMapping] = useState<Record<string, TypedValue>>({});
-    const [filesError, setFilesError] = useState<string | null>(null);
 
 
     const isAuthenticated = !userLoading && !!user;
@@ -106,29 +91,24 @@ export const DataplayerPage = () => {
 
     const [toolSearchText, setToolSearchText] = useState("");
 
-    /*
-     * @ deprecated Using useDescriptionToQueryTool instead.
-     * Tools are matched on dataset description instead of files.
-     *
-     * const {queryToolResults: toolMatchResults} = useFilesToQueryTool(files);
-     */
-    // const {queryToolResults: toolMatchResults} = useDescriptionToQueryTool(datasetDescription);
+    // Suggested tools, matched on the dataset's description. Only the id is sent; the server
+    // reads the description from the search index.
     const {
         queryToolResults: toolMatchResults,
         isLoading: isToolMatchLoading,
-    } = useDescriptionToQueryTool(datasetDescription);
+        error: toolMatchError,
+        retry: retryToolMatch,
+    } = useDatasetToQueryTool(datasetUrl, isAuthenticated);
     const {
         debouncedSearch,
         queryToolResults: toolSearchResults,
         searchError
     } = useSearchTextToQueryTool(toolSearchText);
 
-    // if user start type text to search, give the search result
-    // otherwise, output the tool match result.
-    const queryToolResults =
-        debouncedSearch.trim().length >= 2
-            ? toolSearchResults
-            : toolMatchResults;
+    // Once the user types a search, the list shows its results instead of the suggestions, and
+    // the suggestions' loading state and error no longer apply to it.
+    const isTextSearch = debouncedSearch.trim().length >= 2;
+    const queryToolResults = isTextSearch ? toolSearchResults : toolMatchResults;
 
     const {
         toolConfig,
@@ -199,15 +179,7 @@ export const DataplayerPage = () => {
         if (!tool_id) return;
 
         setSelectedToolId(tool_id);
-        setFilesError(null);
-
-        try {
-            setCurrentStep('map-files');
-        } catch (error) {
-            console.error('Error fetching files:', error);
-            const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-            setFilesError(`Failed to load files: ${errorMessage}`);
-        }
+        setCurrentStep('map-files');
     };
 
     const {taskId, taskResult, launch, resetTask} = useTaskLauncher();
@@ -388,11 +360,12 @@ export const DataplayerPage = () => {
                                 <ToolSelectionStep
                                     toolSearchText={toolSearchText}
                                     setToolSearchText={setToolSearchText}
-                                    isToolsLoading={isToolMatchLoading}
+                                    isToolsLoading={!isTextSearch && isToolMatchLoading}
                                     queryToolResults={queryToolResults}
                                     handleToolSelect={handleToolSelect}
-                                    searchError={debouncedSearch.trim().length >= 2 ? searchError : null}
-                                    selectedToolId={selectedToolId}
+                                    searchError={isTextSearch ? searchError : null}
+                                    matchError={isTextSearch ? null : toolMatchError}
+                                    onRetryMatch={retryToolMatch}
                                 />
                             )}
                             {currentStep === 'map-files' && (

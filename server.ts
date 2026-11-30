@@ -15,7 +15,6 @@ import {
     launchTool,
     GetArtifactRequest,
     GetToolRequest,
-    MatchToolsByDataRequest,
     MonitorStateRequest,
     MonitorStateResponse,
     SearchToolsByTextRequest,
@@ -25,13 +24,13 @@ import {
     mapToolKindToTyp,
 } from "./src/lib/server/grpcClient";
 
+import {datasetTextForMatching} from "./src/lib/server/datasetLookup";
 import {signPreviewUrl, verifyPreviewUrl} from "./src/lib/server/previewSigning";
 import {isSafePublicUrl, resolvesToPublicAddress} from "./src/lib/server/previewUrlGuard";
 import {isLoginPath, withIdpHint} from "./src/lib/server/idpHint";
 
 import type {
     ApiKeysResponse,
-    FileMeta,
     TaskState,
     TaskStatus,
     ToolConfig,
@@ -364,56 +363,54 @@ app.get("/api/coordinator/tasks-result/:taskId", async (req, res) => {
     }
 });
 
-app.post("/api/coordinator/tool/match_ai", async (req, res) => {
-    const client = getToolSrcClient();
-    try {
-        const {description} = req.body 
-        const grpc_req: MatchToolsByDescriptionRequest = {
-            text: description,
-        };
-
-        client.matchToolsByDescription(grpc_req, (err, response) => {
-            if (err) {
-                console.error(err);
-                res.status(grpcErrorToHttpStatus(err)).json({error: err.message || String(err)});
-                return;
-            }
-
-            const foundTools: Record<string, ToolConfig> = {};
-            for (const tool of response.tools) {
-                const config: ToolConfig = {
-                    name: tool.name,
-                    description: tool.description,
-                    slots: tool.slots.map(GrpcSlotToSlot),
-                    typ: mapToolKindToTyp(tool.kind),
-                };
-
-                foundTools[tool.id] = config;
-            }
-            res.json(foundTools);
-        });
-    } catch (err) {
-        console.error(err);
-        res.status(500).json({error: err instanceof Error ? err.message : String(err)});
-    }
+// Every match costs the coordinator an LLM call, so the route is for signed-in users only (the
+// Data Player is behind login anyway) and limited per IP like the FAIR runs. Opening the Data
+// Player makes one request, plus one per "Try again". Keyed on `req.ip`, with the same
+// reverse-proxy caveat as `previewRateLimit`.
+const matchAiRateLimit = rateLimit({
+    windowMs: 60_000,
+    limit: 20,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: {error: "Too many tool suggestion requests. Please wait a minute and try again."},
 });
 
-/* @deprecated Using match_ai endpoint instead to
- * match tools to description using AI (LLM)
- */
-app.use(express.json());
-app.post("/api/coordinator/tool/match", async (req, res) => {
-    const client = getToolSrcClient();
+// Suggests tools for a dataset from its description. The client sends only the dataset's id; the
+// description is read from the search backend here (`datasetTextForMatching`), so it never has to
+// travel through the Data Player URL and the LLM only ever sees indexed text.
+app.post("/api/coordinator/tool/match_ai", matchAiRateLimit, async (req, res) => {
     try {
-        // XXX: @reggie here is the abstract interface to the tool registry.
-        const {files} = req.body as { files: FileMeta[] };
-        const grpc_req: MatchToolsByDataRequest = {
-            files: files
-                .filter(f => !f.isDir)
-                .map(f => (fileMetaToFileEntry(f))),
-        };
+        getEgiToken(req);
+    } catch {
+        res.status(401).json({error: "Log in to get tool suggestions"});
+        return;
+    }
 
-        client.matchToolsByData(grpc_req, (err, response) => {
+    const {datasetId} = (req.body ?? {}) as { datasetId?: unknown };
+    if (typeof datasetId !== "string" || datasetId.trim() === "" || datasetId.length > 2048) {
+        res.status(400).json({error: "datasetId must be a non-empty string"});
+        return;
+    }
+
+    let text: string | null;
+    try {
+        text = await datasetTextForMatching(SEARCH_API_URL, datasetId);
+    } catch (err) {
+        console.error("Dataset lookup for tool matching failed:", err);
+        res.status(502).json({error: "Could not read the dataset's description"});
+        return;
+    }
+    // Unknown dataset, or one without a description: nothing to match on.
+    if (!text) {
+        res.json({});
+        return;
+    }
+
+    try {
+        const client = getToolSrcClient();
+        const grpc_req: MatchToolsByDescriptionRequest = {text};
+
+        client.matchToolsByDescription(grpc_req, (err, response) => {
             if (err) {
                 console.error(err);
                 res.status(grpcErrorToHttpStatus(err)).json({error: err.message || String(err)});

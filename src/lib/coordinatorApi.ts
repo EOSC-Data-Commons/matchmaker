@@ -4,8 +4,13 @@ import { UserInfo } from "@/hooks/useAuth";
 import {DispatchResult, FileMeta, TaskId, ToolConfig, TypedValue, TypLaunchToolRequest} from "../types/dataplayerTypes";
 import {ServerError} from "./api";
 
-export async function matchToolsByDescription(
-    description: string,
+/**
+ * Tools suggested for a dataset, which the coordinator matches against the dataset's description.
+ * Only the id is sent: the server reads the description from the search index itself.
+ */
+export async function matchToolsByDataset(
+    datasetId: string,
+    signal?: AbortSignal,
 ): Promise<Record<string, ToolConfig>> {
     const res = await fetch(`/api/coordinator/tool/match_ai`, {
         method: "POST",
@@ -13,43 +18,17 @@ export async function matchToolsByDescription(
             "Content-Type": "application/json",
             "Accept": "application/json",
         },
-        body: JSON.stringify({
-            description: description,
-        }),
+        body: JSON.stringify({datasetId}),
+        signal,
     });
 
     if (!res.ok) {
-        throw new Error(`Failed to match tools: ${res.status} ${res.statusText}`)
-    }
-
-    const tools: Record<string, ToolConfig> = await res.json();
-    return tools;
-}
-
-export async function matchToolsByFiles(
-    files: FileMeta[],
-): Promise<Record<string, ToolConfig>> {
-    // NOTE: (jyu) if there are too many files, this will reach the payload size limit.
-    // We don't yet have good matching mechanism thus we don't know what to pass to the tool-registry.
-    // This function need rework after there are viable matching mechanism from T5.3 Packaging hub
-    const MAX_FILES = 10;
-    if (files.length > MAX_FILES) {
-        console.warn(`matchToolsByFiles: ${files.length} files received, truncating to ${MAX_FILES}. Tool results may be incomplete.`);
-    }
-    const filesToMatch = files.slice(0, MAX_FILES);
-    const res = await fetch(`/api/coordinator/tool/match`, {
-        method: "POST",
-        headers: {
-            "Content-Type": "application/json",
-            "Accept": "application/json",
-        },
-        body: JSON.stringify({
-            files: filesToMatch,
-        }),
-    });
-
-    if (!res.ok) {
-        throw new Error(`Failed to match tools: ${res.status} ${res.statusText}`)
+        // A 5xx is the search backend or the coordinator failing, as for the file listing.
+        if (res.status >= 500) throw new ServerError(res.status);
+        if (res.status === 429) {
+            throw new Error("Too many tool suggestion requests. Please wait a minute and try again.");
+        }
+        throw new Error(`The request was rejected (${res.status} ${res.statusText}).`);
     }
 
     const tools: Record<string, ToolConfig> = await res.json();

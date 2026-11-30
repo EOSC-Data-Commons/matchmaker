@@ -56,7 +56,11 @@ export type LoginTrigger =
 /** A page that asks for login before showing anything. */
 export type GateName = 'chat' | 'data_player' | 'profile' | 'export';
 export type PreviewKindName = 'text' | 'csv' | 'pdf' | 'image' | 'none';
-export type ToolListOrigin = 'file_match' | 'text_search';
+/**
+ * Where a tool list came from: the automatic suggestions for the dataset, or the user's own search.
+ * The suggestions were reported as `file_match` while they were matched on the dataset's files.
+ */
+export type ToolListOrigin = 'description_match' | 'text_search';
 export type FairRequest = 'new' | 'recheck' | 'retry';
 export type FairOutcome = 'completed' | 'completed_with_errors' | 'cached';
 /** `unavailable` is the assessment service answering that it is down, as opposed to not answering. */

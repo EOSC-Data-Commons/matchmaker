@@ -2,8 +2,8 @@ import {describe, it, expect, vi, beforeEach, afterEach} from "vitest";
 import {renderHook, waitFor, act} from "@testing-library/react";
 import {http, HttpResponse} from "msw";
 import {server} from "@/test/msw/server";
-import {datasetFilesHandle, useDataset, useTaskLauncher} from "./useDataplayerHooks";
-import type {FileMeta} from "@/types/dataplayerTypes";
+import {datasetFilesHandle, useDataset, useDatasetToQueryTool, useTaskLauncher} from "./useDataplayerHooks";
+import type {FileMeta, ToolConfig} from "@/types/dataplayerTypes";
 
 describe("datasetFilesHandle", () => {
     it("prefers the filedb record identifier over the dataset URL", () => {
@@ -171,5 +171,96 @@ describe("useDataset analytics", () => {
 
         await waitFor(() => expect(result.current.isFilesLoading).toBe(false));
         expect(events()).toContainEqual(["trackEvent", "Data Player", "files_failed", "one:server"]);
+    });
+});
+
+describe("useDatasetToQueryTool", () => {
+    const DATASET_ID = "https://doi.org/10.1/x";
+    const tool: ToolConfig = {name: "Jupyter", description: "Notebooks", slots: [], typ: "DatasetOnly"};
+
+    beforeEach(() => {
+        window._paq = [];
+        vi.spyOn(console, "error").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+        vi.restoreAllMocks();
+        delete (window as Partial<Window>)._paq;
+    });
+
+    it("sends only the dataset id, then lists and counts the suggestions", async () => {
+        const bodies: unknown[] = [];
+        server.use(http.post("/api/coordinator/tool/match_ai", async ({request}) => {
+            bodies.push(await request.json());
+            return HttpResponse.json({t1: tool, t2: tool});
+        }));
+        const {result} = renderHook(() => useDatasetToQueryTool(DATASET_ID, true));
+
+        // Loading from the first render, so the page never flashes "No tools found."
+        expect(result.current.isLoading).toBe(true);
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+
+        expect(Object.keys(result.current.queryToolResults)).toEqual(["t1", "t2"]);
+        expect(result.current.error).toBeNull();
+        expect(bodies).toEqual([{datasetId: DATASET_ID}]);
+        expect(events()).toContainEqual(["trackEvent", "Data Player", "tools_listed", "description_match", 2]);
+    });
+
+    it("waits until it is enabled before asking", async () => {
+        let calls = 0;
+        server.use(http.post("/api/coordinator/tool/match_ai", () => {
+            calls += 1;
+            return HttpResponse.json({});
+        }));
+        const {result, rerender} = renderHook(({enabled}) => useDatasetToQueryTool(DATASET_ID, enabled), {
+            initialProps: {enabled: false},
+        });
+
+        await new Promise((resolve) => setTimeout(resolve, 20));
+        expect(calls).toBe(0);
+        expect(result.current.isLoading).toBe(true);
+
+        rerender({enabled: true});
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        expect(calls).toBe(1);
+        expect(events()).toContainEqual(["trackEvent", "Data Player", "tools_listed", "description_match", 0]);
+    });
+
+    it("asks nothing and is not loading without a dataset", () => {
+        // An unexpected request would fail the test: MSW rejects unhandled ones.
+        const {result} = renderHook(() => useDatasetToQueryTool(null, true));
+
+        expect(result.current.isLoading).toBe(false);
+        expect(result.current.queryToolResults).toEqual({});
+        expect(result.current.error).toBeNull();
+    });
+
+    it("shows why the suggestions failed, and tries again on retry", async () => {
+        let calls = 0;
+        server.use(http.post("/api/coordinator/tool/match_ai", () => {
+            calls += 1;
+            return calls === 1 ? new HttpResponse(null, {status: 502}) : HttpResponse.json({t1: tool});
+        }));
+        const {result} = renderHook(() => useDatasetToQueryTool(DATASET_ID, true));
+
+        await waitFor(() => expect(result.current.error).not.toBeNull());
+        expect(result.current.isLoading).toBe(false);
+        expect(result.current.queryToolResults).toEqual({});
+        expect(events().some(e => e[2] === "tools_listed")).toBe(false);
+
+        act(() => result.current.retry());
+        expect(result.current.isLoading).toBe(true);
+        expect(result.current.error).toBeNull();
+
+        await waitFor(() => expect(result.current.isLoading).toBe(false));
+        expect(Object.keys(result.current.queryToolResults)).toEqual(["t1"]);
+        expect(calls).toBe(2);
+    });
+
+    it("explains a rate limit in plain words", async () => {
+        server.use(http.post("/api/coordinator/tool/match_ai", () => new HttpResponse(null, {status: 429})));
+        const {result} = renderHook(() => useDatasetToQueryTool(DATASET_ID, true));
+
+        await waitFor(() => expect(result.current.error).toMatch(/wait a minute/));
     });
 });
