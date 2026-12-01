@@ -85,7 +85,7 @@ export const DataplayerPage = () => {
     useEffect(() => {
         if (gateShown) trackEvent('Auth', 'gate_shown', 'data_player');
     }, [gateShown, trackEvent]);
-    const {isFilesLoading, files, error, resetDataset} = useDataset(filesQuery, isAuthenticated, datasetRepo);
+    const {isFilesLoading, files, source, error, resetDataset} = useDataset(filesQuery, isAuthenticated, datasetRepo);
     const [isAdding, setIsAdding] = useState(false);
     const [fileGroups, setFileGroups] = useState<FileMeta[][]>([]);
 
@@ -126,7 +126,7 @@ export const DataplayerPage = () => {
         try {
             setIsAdding(true);
 
-            const newFiles = await fetchFilesMetaByDatasetHandle({
+            const {files: newFiles} = await fetchFilesMetaByDatasetHandle({
                 datasetUrl: datasetHandle,
                 recordId: null,
                 harvestUrl: null,
@@ -317,7 +317,7 @@ export const DataplayerPage = () => {
                     <div className="w-full lg:w-2/4 flex flex-col gap-6">
                         <div className="bg-white rounded-xl border border-eosc-border p-6 shadow-sm">
                             <h2 className="text-lg font-light text-eosc-text mb-4">Files</h2>
-                            <FilesList files={files} isFilesLoading={isFilesLoading} error={error}/>
+                            <FilesList files={files} isFilesLoading={isFilesLoading} error={error} source={source}/>
                         </div>
 
                         <FairAssessmentCard pid={datasetPid}/>

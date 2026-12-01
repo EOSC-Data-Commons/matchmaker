@@ -161,7 +161,7 @@ describe("useDataset analytics", () => {
     });
 
     it("reports the file count under the repository the dataset came from", async () => {
-        server.use(http.get("/api/coordinator/files", () => HttpResponse.json([file, file])));
+        server.use(http.get("/api/coordinator/files", () => HttpResponse.json({files: [file, file], source: "filedb"})));
         const {result} = renderHook(() => useDataset({datasetUrl: "https://doi.org/10.1/x", recordId: null, harvestUrl: null}, true, "dans"));
 
         await waitFor(() => expect(result.current.isFilesLoading).toBe(false));

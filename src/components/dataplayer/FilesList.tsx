@@ -6,9 +6,15 @@ interface FilesListProps {
     files: FileMeta[];
     isFilesLoading: boolean;
     error: string | null;
+    source?: string | null;
 }
 
-export const FilesList = ({files, isFilesLoading, error}: FilesListProps) => {
+const SOURCE_LABELS: Record<string, string> = {
+    filedb: 'File list from filedb',
+    datahugger: 'File list fetched live from the source repository',
+};
+
+export const FilesList = ({files, isFilesLoading, error, source}: FilesListProps) => {
     if (isFilesLoading) {
         return (
             <div
@@ -43,5 +49,14 @@ export const FilesList = ({files, isFilesLoading, error}: FilesListProps) => {
         );
     }
 
-    return <FileTree files={files}/>;
+    return (
+        <div className="flex flex-col gap-1">
+            {source && (
+                <p className="text-xs font-light text-eosc-gray">
+                    {SOURCE_LABELS[source] ?? `File list from ${source}`}
+                </p>
+            )}
+            <FileTree files={files}/>
+        </div>
+    );
 };
