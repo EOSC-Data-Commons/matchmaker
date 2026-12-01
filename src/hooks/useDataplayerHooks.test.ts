@@ -2,24 +2,27 @@ import {describe, it, expect, vi, beforeEach, afterEach} from "vitest";
 import {renderHook, waitFor, act} from "@testing-library/react";
 import {http, HttpResponse} from "msw";
 import {server} from "@/test/msw/server";
-import {datasetFilesHandle, useDataset, useTaskLauncher} from "./useDataplayerHooks";
+import {datasetFilesQuery, useDataset, useTaskLauncher} from "./useDataplayerHooks";
 import type {FileMeta} from "@/types/dataplayerTypes";
 
-describe("datasetFilesHandle", () => {
-    it("prefers the filedb record identifier over the dataset URL", () => {
-        expect(datasetFilesHandle("https://doi.org/10.48573/gv7c-ck37", "c9b0dabe-f7d8-45d9-abf4-4fca2455bbb5"))
-            .toBe("c9b0dabe-f7d8-45d9-abf4-4fca2455bbb5");
+describe("datasetFilesQuery", () => {
+    it("carries the dataset URL, filedb record identifier and its harvest endpoint", () => {
+        expect(datasetFilesQuery(
+            "https://doi.org/10.48573/gv7c-ck37",
+            "c9b0dabe-f7d8-45d9-abf4-4fca2455bbb5",
+            "https://dabar.srce.hr/oai/",
+        )).toEqual({
+            datasetUrl: "https://doi.org/10.48573/gv7c-ck37",
+            recordId: "c9b0dabe-f7d8-45d9-abf4-4fca2455bbb5",
+            harvestUrl: "https://dabar.srce.hr/oai/",
+        });
     });
 
-    it("falls back to the bare DOI of a doi.org dataset URL", () => {
-        expect(datasetFilesHandle("https://doi.org/10.15468/1wruh4", null)).toBe("10.15468/1wruh4");
-        expect(datasetFilesHandle("https://doi.org/10.15468/1wruh4", "  ")).toBe("10.15468/1wruh4");
-    });
-
-    it("keeps any other dataset id as it is", () => {
-        expect(datasetFilesHandle("https://urn.nsk.hr/urn:nbn:hr:217:280657", null)).toBe("https://urn.nsk.hr/urn:nbn:hr:217:280657");
-        expect(datasetFilesHandle("10.15468/1wruh4", null)).toBe("10.15468/1wruh4");
-        expect(datasetFilesHandle(null, null)).toBeNull();
+    it("passes absent identifiers through as nulls so the coordinator can decide", () => {
+        expect(datasetFilesQuery("https://doi.org/10.15468/1wruh4", null, null))
+            .toEqual({datasetUrl: "https://doi.org/10.15468/1wruh4", recordId: null, harvestUrl: null});
+        expect(datasetFilesQuery(null, null, null))
+            .toEqual({datasetUrl: null, recordId: null, harvestUrl: null});
     });
 });
 
@@ -159,7 +162,7 @@ describe("useDataset analytics", () => {
 
     it("reports the file count under the repository the dataset came from", async () => {
         server.use(http.get("/api/coordinator/files", () => HttpResponse.json([file, file])));
-        const {result} = renderHook(() => useDataset("https://doi.org/10.1/x", true, "dans"));
+        const {result} = renderHook(() => useDataset({datasetUrl: "https://doi.org/10.1/x", recordId: null, harvestUrl: null}, true, "dans"));
 
         await waitFor(() => expect(result.current.isFilesLoading).toBe(false));
         expect(events()).toContainEqual(["trackEvent", "Data Player", "files_loaded", "dans", 2]);
@@ -167,7 +170,7 @@ describe("useDataset analytics", () => {
 
     it("reports a failed listing under the repository and the error kind", async () => {
         server.use(http.get("/api/coordinator/files", () => new HttpResponse(null, {status: 502})));
-        const {result} = renderHook(() => useDataset("https://doi.org/10.1/x", true, "one"));
+        const {result} = renderHook(() => useDataset({datasetUrl: "https://doi.org/10.1/x", recordId: null, harvestUrl: null}, true, "one"));
 
         await waitFor(() => expect(result.current.isFilesLoading).toBe(false));
         expect(events()).toContainEqual(["trackEvent", "Data Player", "files_failed", "one:server"]);

@@ -12,7 +12,7 @@ import {DataplayInput} from '@/components/DataplayInput';
 import {
     useTaskLauncher,
     areAllParametersMapped,
-    datasetFilesHandle,
+    datasetFilesQuery,
     useDataset,
     useFilesToQueryTool,
     useSearchTextToQueryTool,
@@ -51,10 +51,19 @@ export const DataplayerPage = () => {
     // Which dataset a tool is launched on, for the launch events: the DOI when there
     // is one, else the dataset URL. Never shown, only reported.
     const datasetRef = datasetRefParam(datasetPid);
-    // The files are asked for by filedb's key for the dataset (see datasetFilesHandle),
-    // which for DABAR, SwissUbase or DaSCH is not the dataset URL. `datasetUrl` stays
-    // the dataset's URL for everything else, launching included.
-    const filesHandle = datasetFilesHandle(datasetUrl, searchParams.get('recordId'));
+    // The files are looked up by everything the search page knows about the
+    // dataset: its URL, its filedb record identifier and the harvest endpoint the
+    // identifier belongs to (see datasetFilesQuery). The coordinator decides which
+    // of these to use; `datasetUrl` stays the dataset's URL for everything else,
+    // launching included.
+    const filesQuery = useMemo(
+        () => datasetFilesQuery(
+            datasetUrl,
+            searchParams.get('recordId'),
+            searchParams.get('harvestUrl'),
+        ),
+        [datasetUrl, searchParams],
+    );
     const navigate = useNavigate();
 
     const {user, loading: userLoading} = useAuth();
@@ -76,7 +85,7 @@ export const DataplayerPage = () => {
     useEffect(() => {
         if (gateShown) trackEvent('Auth', 'gate_shown', 'data_player');
     }, [gateShown, trackEvent]);
-    const {isFilesLoading, files, error, resetDataset} = useDataset(filesHandle, isAuthenticated, datasetRepo);
+    const {isFilesLoading, files, error, resetDataset} = useDataset(filesQuery, isAuthenticated, datasetRepo);
     const [isAdding, setIsAdding] = useState(false);
     const [fileGroups, setFileGroups] = useState<FileMeta[][]>([]);
 
@@ -117,7 +126,11 @@ export const DataplayerPage = () => {
         try {
             setIsAdding(true);
 
-            const newFiles = await fetchFilesMetaByDatasetHandle(datasetHandle);
+            const newFiles = await fetchFilesMetaByDatasetHandle({
+                datasetUrl: datasetHandle,
+                recordId: null,
+                harvestUrl: null,
+            });
 
             setFileGroups((prev) => [...prev, newFiles]);
             trackEvent('Data Player', 'additional_dataset_added', undefined, fileGroups.length + 1);
