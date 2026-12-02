@@ -37,7 +37,7 @@ import {
 export {
     GetArtifactRequest,
     GetToolRequest,
-    MatchToolsByDataRequest,
+    // MatchToolsByDataRequest,
     MonitorStateRequest,
     MonitorStateResponse,
     SearchToolsByTextRequest,
