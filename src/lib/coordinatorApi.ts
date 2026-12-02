@@ -1,7 +1,7 @@
 // This file serve the purpose to hide the grpc calls in a wrapped typed function for frontend to call
 
 import { UserInfo } from "@/hooks/useAuth";
-import {DispatchResult, FileMeta, TaskId, ToolConfig, TypedValue, TypLaunchToolRequest} from "../types/dataplayerTypes";
+import {DatasetFilesQuery, DispatchResult, FileMeta, TaskId, ToolConfig, TypedValue, TypLaunchToolRequest} from "../types/dataplayerTypes";
 import {ServerError} from "./api";
 
 export async function matchToolsByFiles(
@@ -34,8 +34,18 @@ export async function matchToolsByFiles(
     return tools;
 }
 
-export async function fetchFilesMetaByDatasetHandle(handle: string): Promise<FileMeta[]> {
-    const res = await fetch(`/api/coordinator/files?handle=${encodeURIComponent(handle)}`);
+export async function fetchFilesMetaByDatasetHandle(query: DatasetFilesQuery): Promise<FileMeta[]> {
+    const params = new URLSearchParams();
+    if (query.datasetUrl) {
+        params.set("handle", query.datasetUrl);
+    }
+    if (query.recordId) {
+        params.set("recordId", query.recordId);
+    }
+    if (query.harvestUrl) {
+        params.set("harvestUrl", query.harvestUrl);
+    }
+    const res = await fetch(`/api/coordinator/files?${params}`);
 
     if (!res.ok) {
         // A 5xx is the coordinator or the repository failing, which analytics

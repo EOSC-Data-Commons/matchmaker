@@ -37,14 +37,14 @@ import {
 export {
     GetArtifactRequest,
     GetToolRequest,
-    MatchToolsByDataRequest,
+    // MatchToolsByDataRequest,
     MonitorStateRequest,
     MonitorStateResponse,
     SearchToolsByTextRequest,
     ToolState_State,
 } from "./generated/coordinator";
 
-import type {FileMeta, InputParameterTyp, ToolSlot, TypedValue, ToolTyp} from "../../types/dataplayerTypes.ts";
+import type {DatasetFilesQuery, FileMeta, InputParameterTyp, ToolSlot, TypedValue, ToolTyp} from "../../types/dataplayerTypes.ts";
 import { UserInfo } from "@/hooks/useAuth.ts";
 
 /**
@@ -276,7 +276,7 @@ function makeAuthMetadata(token: string): grpc.Metadata {
 // this one goes to datahugger to get file metadata, it will merge into filemetrix requset
 // to let it routing the data source.
 export async function fetchDatasetFilesFromDatahuggerByUrl(
-    handle: string,
+    query: DatasetFilesQuery,
     token: string,
 ): Promise<FileMeta[]> {
     const metadata = makeAuthMetadata(token);
@@ -285,7 +285,9 @@ export async function fetchDatasetFilesFromDatahuggerByUrl(
     const client = getDatasetClient();
 
     const request: BrowseDatasetByUrlRequest = {
-        url: handle,
+        url: query.datasetUrl ?? "",
+        recordIdentifier: query.recordId ?? undefined,
+        harvestUrl: query.harvestUrl ?? undefined,
     };
 
     return new Promise((resolve, reject) => {
