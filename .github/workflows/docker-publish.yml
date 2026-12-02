@@ -8,6 +8,9 @@ on:
 jobs:
   build-and-push:
     runs-on: ubuntu-latest
+    # A build takes about 5 minutes. Without a limit, an npm process that crashed
+    # under QEMU kept the job waiting until GitHub's 6-hour cutoff.
+    timeout-minutes: 30
     permissions:
       contents: read
       packages: write
