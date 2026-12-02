@@ -344,16 +344,6 @@ export interface MatchToolsByDescriptionResponse {
 }
 
 /**
- * A harvested record, by its key in the metadata warehouse's datasetdb: the harvest URL of the
- * endpoint it came from and its identifier at that endpoint. A search hit carries both as
- * `_harvest_url` and `_record_identifier`.
- */
-export interface MatchToolsByRecordRequest {
-  harvestUrl: string;
-  recordIdentifier: string;
-}
-
-/**
  * the lightweight tool do not need resources can be always ready.
  * the tool that need resource preparing, start frond preparing, and end with the resource being dropped
  */
@@ -2660,99 +2650,6 @@ export const MatchToolsByDescriptionResponse: MessageFns<MatchToolsByDescription
   ): MatchToolsByDescriptionResponse {
     const message = createBaseMatchToolsByDescriptionResponse();
     message.tools = object.tools?.map((e) => ToolMeta.fromPartial(e)) || [];
-    return message;
-  },
-};
-
-function createBaseMatchToolsByRecordRequest(): MatchToolsByRecordRequest {
-  return { harvestUrl: "", recordIdentifier: "" };
-}
-
-export const MatchToolsByRecordRequest: MessageFns<MatchToolsByRecordRequest> = {
-  encode(message: MatchToolsByRecordRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
-    if (message.harvestUrl !== "") {
-      writer.uint32(10).string(message.harvestUrl);
-    }
-    if (message.recordIdentifier !== "") {
-      writer.uint32(18).string(message.recordIdentifier);
-    }
-    return writer;
-  },
-
-  decode(input: BinaryReader | Uint8Array, length?: number): MatchToolsByRecordRequest {
-    const reader = input instanceof BinaryReader ? input : new BinaryReader(input);
-    const previousRecursionDepth = (reader as any).__tsProtoDecodeDepth ?? 0;
-    if (previousRecursionDepth >= 100) {
-      throw new globalThis.Error("protobuf decode recursion limit exceeded");
-    }
-    (reader as any).__tsProtoDecodeDepth = previousRecursionDepth + 1;
-    try {
-      const end = length === undefined ? reader.len : reader.pos + length;
-      const message = createBaseMatchToolsByRecordRequest();
-      while (reader.pos < end) {
-        const tag = reader.uint32();
-        switch (tag >>> 3) {
-          case 1: {
-            if (tag !== 10) {
-              break;
-            }
-
-            message.harvestUrl = reader.string();
-            continue;
-          }
-          case 2: {
-            if (tag !== 18) {
-              break;
-            }
-
-            message.recordIdentifier = reader.string();
-            continue;
-          }
-        }
-        if ((tag & 7) === 4 || tag === 0) {
-          break;
-        }
-        reader.skip(tag & 7);
-      }
-      return message;
-    } finally {
-      (reader as any).__tsProtoDecodeDepth = previousRecursionDepth;
-    }
-  },
-
-  fromJSON(object: any): MatchToolsByRecordRequest {
-    return {
-      harvestUrl: isSet(object.harvestUrl)
-        ? globalThis.String(object.harvestUrl)
-        : isSet(object.harvest_url)
-        ? globalThis.String(object.harvest_url)
-        : "",
-      recordIdentifier: isSet(object.recordIdentifier)
-        ? globalThis.String(object.recordIdentifier)
-        : isSet(object.record_identifier)
-        ? globalThis.String(object.record_identifier)
-        : "",
-    };
-  },
-
-  toJSON(message: MatchToolsByRecordRequest): unknown {
-    const obj: any = {};
-    if (message.harvestUrl !== "") {
-      obj.harvestUrl = message.harvestUrl;
-    }
-    if (message.recordIdentifier !== "") {
-      obj.recordIdentifier = message.recordIdentifier;
-    }
-    return obj;
-  },
-
-  create<I extends Exact<DeepPartial<MatchToolsByRecordRequest>, I>>(base?: I): MatchToolsByRecordRequest {
-    return MatchToolsByRecordRequest.fromPartial(base ?? ({} as any));
-  },
-  fromPartial<I extends Exact<DeepPartial<MatchToolsByRecordRequest>, I>>(object: I): MatchToolsByRecordRequest {
-    const message = createBaseMatchToolsByRecordRequest();
-    message.harvestUrl = object.harvestUrl ?? "";
-    message.recordIdentifier = object.recordIdentifier ?? "";
     return message;
   },
 };
@@ -5151,22 +5048,6 @@ export const ToolServiceService = {
     responseDeserialize: (value: Buffer): MatchToolsByDescriptionResponse =>
       MatchToolsByDescriptionResponse.decode(value),
   },
-  /**
-   * Match tools on the description of a harvested record, read from datasetdb. NOT_FOUND when
-   * datasetdb has no such record; no tools when the record has no description.
-   */
-  matchToolsByRecord: {
-    path: "/coordinator.v1.ToolService/MatchToolsByRecord" as const,
-    requestStream: false as const,
-    responseStream: false as const,
-    requestSerialize: (value: MatchToolsByRecordRequest): Buffer =>
-      Buffer.from(MatchToolsByRecordRequest.encode(value).finish()),
-    requestDeserialize: (value: Buffer): MatchToolsByRecordRequest => MatchToolsByRecordRequest.decode(value),
-    responseSerialize: (value: MatchToolsByDescriptionResponse): Buffer =>
-      Buffer.from(MatchToolsByDescriptionResponse.encode(value).finish()),
-    responseDeserialize: (value: Buffer): MatchToolsByDescriptionResponse =>
-      MatchToolsByDescriptionResponse.decode(value),
-  },
   /** Search tools from an input text */
   searchToolsByText: {
     path: "/coordinator.v1.ToolService/SearchToolsByText" as const,
@@ -5198,11 +5079,6 @@ export interface ToolServiceServer extends UntypedServiceImplementation {
   matchToolsBySemantic: handleUnaryCall<SearchToolsByTextRequest, SearchToolsByTextResponse>;
   /** Match tools using dataset description endpoint */
   matchToolsByDescription: handleUnaryCall<MatchToolsByDescriptionRequest, MatchToolsByDescriptionResponse>;
-  /**
-   * Match tools on the description of a harvested record, read from datasetdb. NOT_FOUND when
-   * datasetdb has no such record; no tools when the record has no description.
-   */
-  matchToolsByRecord: handleUnaryCall<MatchToolsByRecordRequest, MatchToolsByDescriptionResponse>;
   /** Search tools from an input text */
   searchToolsByText: handleUnaryCall<SearchToolsByTextRequest, SearchToolsByTextResponse>;
   /** XXX: this might useless, deprecate it. */
@@ -5254,25 +5130,6 @@ export interface ToolServiceClient extends Client {
   ): ClientUnaryCall;
   matchToolsByDescription(
     request: MatchToolsByDescriptionRequest,
-    metadata: Metadata,
-    options: Partial<CallOptions>,
-    callback: (error: ServiceError | null, response: MatchToolsByDescriptionResponse) => void,
-  ): ClientUnaryCall;
-  /**
-   * Match tools on the description of a harvested record, read from datasetdb. NOT_FOUND when
-   * datasetdb has no such record; no tools when the record has no description.
-   */
-  matchToolsByRecord(
-    request: MatchToolsByRecordRequest,
-    callback: (error: ServiceError | null, response: MatchToolsByDescriptionResponse) => void,
-  ): ClientUnaryCall;
-  matchToolsByRecord(
-    request: MatchToolsByRecordRequest,
-    metadata: Metadata,
-    callback: (error: ServiceError | null, response: MatchToolsByDescriptionResponse) => void,
-  ): ClientUnaryCall;
-  matchToolsByRecord(
-    request: MatchToolsByRecordRequest,
     metadata: Metadata,
     options: Partial<CallOptions>,
     callback: (error: ServiceError | null, response: MatchToolsByDescriptionResponse) => void,

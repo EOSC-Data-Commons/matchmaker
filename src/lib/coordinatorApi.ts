@@ -4,18 +4,12 @@ import { UserInfo } from "@/hooks/useAuth";
 import {DispatchResult, FileMeta, TaskId, ToolConfig, TypedValue, TypLaunchToolRequest} from "../types/dataplayerTypes";
 import {ServerError} from "./api";
 
-/** A harvested record's key in the metadata warehouse, as the search page passes it to the Data Player. */
-export interface DatasetRecordKey {
-    recordId: string;
-    harvestUrl: string;
-}
-
 /**
  * Tools suggested for a dataset, which the coordinator matches against the dataset's description.
- * Only the record's key is sent: the coordinator reads the description from datasetdb itself.
+ * The description is the one the search page left for the Data Player (`datasetCache.ts`).
  */
-export async function matchToolsByRecord(
-    record: DatasetRecordKey,
+export async function matchToolsByDescription(
+    description: string,
     signal?: AbortSignal,
 ): Promise<Record<string, ToolConfig>> {
     const res = await fetch(`/api/coordinator/tool/match_ai`, {
@@ -24,12 +18,12 @@ export async function matchToolsByRecord(
             "Content-Type": "application/json",
             "Accept": "application/json",
         },
-        body: JSON.stringify({recordId: record.recordId, harvestUrl: record.harvestUrl}),
+        body: JSON.stringify({description}),
         signal,
     });
 
     if (!res.ok) {
-        // A 5xx is the coordinator or datasetdb failing, as for the file listing.
+        // A 5xx is the coordinator failing, as for the file listing.
         if (res.status >= 500) throw new ServerError(res.status);
         if (res.status === 429) {
             throw new Error("Too many tool suggestion requests. Please wait a minute and try again.");

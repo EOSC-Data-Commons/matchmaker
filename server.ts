@@ -1,5 +1,4 @@
 import compression from "compression";
-import {status as grpcStatus} from "@grpc/grpc-js";
 import express from "express";
 import rateLimit from "express-rate-limit";
 import morgan from "morgan";
@@ -19,12 +18,13 @@ import {
     MonitorStateRequest,
     MonitorStateResponse,
     SearchToolsByTextRequest,
-    MatchToolsByRecordRequest,
+    MatchToolsByDescriptionRequest,
     ToolState_State,
     GrpcSlotToSlot,
     mapToolKindToTyp,
 } from "./src/lib/server/grpcClient";
 
+import {descriptionForMatching} from "./src/lib/datasetCache";
 import {signPreviewUrl, verifyPreviewUrl} from "./src/lib/server/previewSigning";
 import {isSafePublicUrl, resolvesToPublicAddress} from "./src/lib/server/previewUrlGuard";
 import {isLoginPath, withIdpHint} from "./src/lib/server/idpHint";
@@ -375,10 +375,9 @@ const matchAiRateLimit = rateLimit({
     message: {error: "Too many tool suggestion requests. Please wait a minute and try again."},
 });
 
-// Suggests tools for a dataset from its description. The client sends only the dataset's key in the
-// metadata warehouse, the `recordId` and `harvestUrl` the search page puts on the Data Player URL;
-// the coordinator reads the description from datasetdb. So the description never travels through
-// the browser, shared links get the same suggestions, and the LLM only sees the harvested text.
+// Suggests tools for a dataset from its description. The Data Player posts the description the
+// search page left for it in localStorage (`src/lib/datasetCache.ts`); a client can post anything,
+// so it is reduced to plain text and capped here again before it reaches the LLM.
 app.post("/api/coordinator/tool/match_ai", matchAiRateLimit, async (req, res) => {
     try {
         getEgiToken(req);
@@ -387,25 +386,24 @@ app.post("/api/coordinator/tool/match_ai", matchAiRateLimit, async (req, res) =>
         return;
     }
 
-    const {recordId, harvestUrl} = (req.body ?? {}) as { recordId?: unknown; harvestUrl?: unknown };
-    const isKeyPart = (value: unknown): value is string =>
-        typeof value === "string" && value.trim() !== "" && value.length <= 2048;
-    if (!isKeyPart(recordId) || !isKeyPart(harvestUrl)) {
-        res.status(400).json({error: "recordId and harvestUrl must be non-empty strings"});
+    const {description} = (req.body ?? {}) as { description?: unknown };
+    if (typeof description !== "string") {
+        res.status(400).json({error: "description must be a string"});
+        return;
+    }
+    const text = descriptionForMatching(description);
+    // Nothing to match on.
+    if (!text) {
+        res.json({});
         return;
     }
 
     try {
         const client = getToolSrcClient();
-        const grpc_req: MatchToolsByRecordRequest = {harvestUrl, recordIdentifier: recordId};
+        const grpc_req: MatchToolsByDescriptionRequest = {text};
 
-        client.matchToolsByRecord(grpc_req, (err, response) => {
+        client.matchToolsByDescription(grpc_req, (err, response) => {
             if (err) {
-                // Not in datasetdb (an index entry older than the database, say): nothing to match on.
-                if (err.code === grpcStatus.NOT_FOUND) {
-                    res.json({});
-                    return;
-                }
                 console.error(err);
                 res.status(grpcErrorToHttpStatus(err)).json({error: err.message || String(err)});
                 return;

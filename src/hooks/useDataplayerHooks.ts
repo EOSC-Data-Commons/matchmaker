@@ -1,10 +1,10 @@
-import {useCallback, useEffect, useRef, useState} from 'react';
+import {useCallback, useEffect, useRef, useState, useSyncExternalStore} from 'react';
 import {DispatchResult, FileMeta, TaskStatus, ToolConfig, TypedValue} from '@/types/dataplayerTypes';
 import {
     fetchFilesMetaByDatasetHandle,
     getDispatchResultById,
     getToolById,
-    matchToolsByRecord,
+    matchToolsByDescription,
     searchToolsByText,
     startLaunchTask,
     taskStatusAsEventSource
@@ -12,6 +12,7 @@ import {
 import {useAuth} from './useAuth';
 import {errorKind, trackEvent} from '@/lib/analytics';
 import {extractDOI} from '@/lib/citation';
+import {readCachedDescription} from '@/lib/datasetCache';
 
 export function buildSlotToFileMapping(
     mapping: Record<string, number>,
@@ -177,27 +178,30 @@ export function useDataset(datasetHandle: string | null, enabled: boolean = true
 }
 
 /**
- * Tools suggested for a dataset, matched by the coordinator against the dataset's description,
- * which it reads from datasetdb by the record's key (`recordId` + `harvestUrl` of the search hit).
- * Without a key, as for a federated Zenodo hit or a link from before the search page sent one,
- * there is nothing to look up and nothing is asked. Waits for `enabled` (a signed-in user) because
- * every match costs an LLM call.
+ * Tools suggested for a dataset, matched by the coordinator against the description the search
+ * page left for it in localStorage (`datasetCache.ts`). A link opened without a Play click, such
+ * as a shared one, has none and asks nothing. Waits for `enabled` (a signed-in user) because every
+ * match costs an LLM call.
  */
-export function useDatasetToQueryTool(recordId: string | null, harvestUrl: string | null, enabled: boolean) {
+export function useDatasetToQueryTool(datasetId: string | null, enabled: boolean) {
     const [attempt, setAttempt] = useState(0);
-    // The answer to one request, tagged with the record and attempt it was for, so a stale answer
+    // The answer to one request, tagged with the dataset and attempt it was for, so a stale answer
     // never shows and loading needs no state of its own.
     const [answer, setAnswer] = useState<ToolMatchAnswer | null>(null);
-    const id = recordId?.trim() || null;
-    const url = harvestUrl?.trim() || null;
-    // JSON, so that no two different keys produce the same request key
-    const requestKey = id && url ? JSON.stringify([attempt, url, id]) : null;
+    // `undefined` on the server and while hydrating, which have no localStorage, so the first client
+    // render matches the server's; then the description, or null when there is none.
+    const description = useSyncExternalStore(
+        subscribeToStorage,
+        () => readCachedDescription(datasetId),
+        () => undefined,
+    );
+    const requestKey = datasetId && description ? `${attempt}:${datasetId}` : null;
 
     useEffect(() => {
-        if (!requestKey || !id || !url || !enabled) return;
+        if (!requestKey || !description || !enabled) return;
 
         const controller = new AbortController();
-        matchToolsByRecord({recordId: id, harvestUrl: url}, controller.signal)
+        matchToolsByDescription(description, controller.signal)
             .then((tools) => {
                 if (controller.signal.aborted) return;
                 setAnswer({key: requestKey, tools, error: null});
@@ -212,7 +216,7 @@ export function useDatasetToQueryTool(recordId: string | null, harvestUrl: strin
 
         // Cancels the request itself, not only its answer, so a closed page stops paying for it.
         return () => controller.abort();
-    }, [requestKey, id, url, enabled]);
+    }, [requestKey, description, enabled]);
 
     const retry = useCallback(() => setAttempt((n) => n + 1), []);
     const current = answer && answer.key === requestKey ? answer : null;
@@ -221,10 +225,16 @@ export function useDatasetToQueryTool(recordId: string | null, harvestUrl: strin
         queryToolResults: current?.tools ?? NO_TOOLS,
         // Loading until this dataset's answer is in, from the first render on (the server's too),
         // so the page hydrates with the spinner instead of a "No tools found." about to be replaced.
-        isLoading: !!requestKey && !current,
+        isLoading: description === undefined ? !!datasetId : !!requestKey && !current,
         error: current?.error ?? null,
         retry,
     };
+}
+
+/** Re-reads the description when another tab changes localStorage. */
+function subscribeToStorage(onChange: () => void): () => void {
+    window.addEventListener('storage', onChange);
+    return () => window.removeEventListener('storage', onChange);
 }
 
 interface ToolMatchAnswer {

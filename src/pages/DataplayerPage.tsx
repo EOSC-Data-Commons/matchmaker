@@ -91,14 +91,14 @@ export const DataplayerPage = () => {
 
     const [toolSearchText, setToolSearchText] = useState("");
 
-    // Suggested tools, matched on the dataset's description. Only the record's key is sent; the
-    // coordinator reads the description from datasetdb.
+    // Suggested tools, matched on the description the search page left in localStorage for this
+    // dataset. A link opened without a Play click (a shared one) gets no suggestions.
     const {
         queryToolResults: toolMatchResults,
         isLoading: isToolMatchLoading,
         error: toolMatchError,
         retry: retryToolMatch,
-    } = useDatasetToQueryTool(searchParams.get('recordId'), searchParams.get('harvestUrl'), isAuthenticated);
+    } = useDatasetToQueryTool(datasetUrl, isAuthenticated);
     const {
         debouncedSearch,
         queryToolResults: toolSearchResults,

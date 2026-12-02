@@ -4,6 +4,7 @@ import {http, HttpResponse} from "msw";
 import {server} from "@/test/msw/server";
 import {datasetFilesHandle, useDataset, useDatasetToQueryTool, useTaskLauncher} from "./useDataplayerHooks";
 import type {FileMeta, ToolConfig} from "@/types/dataplayerTypes";
+import {cacheDatasetDescription} from "@/lib/datasetCache";
 
 describe("datasetFilesHandle", () => {
     it("prefers the filedb record identifier over the dataset URL", () => {
@@ -175,27 +176,31 @@ describe("useDataset analytics", () => {
 });
 
 describe("useDatasetToQueryTool", () => {
-    const RECORD_ID = "10.17026/DANS-XTE-8M9R";
-    const HARVEST_URL = "https://ssh.datastations.nl/oai";
+    const DATASET_ID = "https://doi.org/10.1/x";
+    const DESCRIPTION = "Soil aggregate breakdown measurements.";
     const tool: ToolConfig = {name: "Jupyter", description: "Notebooks", slots: [], typ: "DatasetOnly"};
 
     beforeEach(() => {
         window._paq = [];
+        localStorage.clear();
+        // What the search page's Play button leaves for the Data Player
+        cacheDatasetDescription(DATASET_ID, DESCRIPTION);
         vi.spyOn(console, "error").mockImplementation(() => {});
     });
 
     afterEach(() => {
         vi.restoreAllMocks();
+        localStorage.clear();
         delete (window as Partial<Window>)._paq;
     });
 
-    it("sends only the record's key, then lists and counts the suggestions", async () => {
+    it("sends the description the search page left, then lists and counts the suggestions", async () => {
         const bodies: unknown[] = [];
         server.use(http.post("/api/coordinator/tool/match_ai", async ({request}) => {
             bodies.push(await request.json());
             return HttpResponse.json({t1: tool, t2: tool});
         }));
-        const {result} = renderHook(() => useDatasetToQueryTool(` ${RECORD_ID} `, HARVEST_URL, true));
+        const {result} = renderHook(() => useDatasetToQueryTool(DATASET_ID, true));
 
         // Loading from the first render, so the page never flashes "No tools found."
         expect(result.current.isLoading).toBe(true);
@@ -203,7 +208,7 @@ describe("useDatasetToQueryTool", () => {
 
         expect(Object.keys(result.current.queryToolResults)).toEqual(["t1", "t2"]);
         expect(result.current.error).toBeNull();
-        expect(bodies).toEqual([{recordId: RECORD_ID, harvestUrl: HARVEST_URL}]);
+        expect(bodies).toEqual([{description: DESCRIPTION}]);
         expect(events()).toContainEqual(["trackEvent", "Data Player", "tools_listed", "description_match", 2]);
     });
 
@@ -213,7 +218,7 @@ describe("useDatasetToQueryTool", () => {
             calls += 1;
             return HttpResponse.json({});
         }));
-        const {result, rerender} = renderHook(({enabled}) => useDatasetToQueryTool(RECORD_ID, HARVEST_URL, enabled), {
+        const {result, rerender} = renderHook(({enabled}) => useDatasetToQueryTool(DATASET_ID, enabled), {
             initialProps: {enabled: false},
         });
 
@@ -228,13 +233,11 @@ describe("useDatasetToQueryTool", () => {
     });
 
     it.each([
-        ["no record", null, null],
-        ["a record id without its harvest URL", RECORD_ID, null],
-        ["a harvest URL without a record id", null, HARVEST_URL],
-        ["a blank record id", "  ", HARVEST_URL],
-    ])("asks nothing and is not loading with %s", (_case, recordId, harvestUrl) => {
+        ["no dataset", null],
+        ["a dataset the search page left no description for, as on a shared link", "https://doi.org/10.1/shared"],
+    ])("asks nothing and is not loading for %s", (_case, datasetId) => {
         // An unexpected request would fail the test: MSW rejects unhandled ones.
-        const {result} = renderHook(() => useDatasetToQueryTool(recordId, harvestUrl, true));
+        const {result} = renderHook(() => useDatasetToQueryTool(datasetId, true));
 
         expect(result.current.isLoading).toBe(false);
         expect(result.current.queryToolResults).toEqual({});
@@ -245,9 +248,9 @@ describe("useDatasetToQueryTool", () => {
         let calls = 0;
         server.use(http.post("/api/coordinator/tool/match_ai", () => {
             calls += 1;
-            return calls === 1 ? new HttpResponse(null, {status: 503}) : HttpResponse.json({t1: tool});
+            return calls === 1 ? new HttpResponse(null, {status: 502}) : HttpResponse.json({t1: tool});
         }));
-        const {result} = renderHook(() => useDatasetToQueryTool(RECORD_ID, HARVEST_URL, true));
+        const {result} = renderHook(() => useDatasetToQueryTool(DATASET_ID, true));
 
         await waitFor(() => expect(result.current.error).not.toBeNull());
         expect(result.current.isLoading).toBe(false);
@@ -265,7 +268,7 @@ describe("useDatasetToQueryTool", () => {
 
     it("explains a rate limit in plain words", async () => {
         server.use(http.post("/api/coordinator/tool/match_ai", () => new HttpResponse(null, {status: 429})));
-        const {result} = renderHook(() => useDatasetToQueryTool(RECORD_ID, HARVEST_URL, true));
+        const {result} = renderHook(() => useDatasetToQueryTool(DATASET_ID, true));
 
         await waitFor(() => expect(result.current.error).toMatch(/wait a minute/));
     });

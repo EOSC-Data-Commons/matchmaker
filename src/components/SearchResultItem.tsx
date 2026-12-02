@@ -4,6 +4,7 @@ import {ProportionalStar} from './ProportionalStar';
 import {CitationExport} from './CitationExport';
 import {formatPublicationDate, publicationDateOf, sanitizeLinkHref, stripHtml} from "../lib/utils";
 import {loginWithReturn} from "../lib/authRedirect";
+import {cacheDatasetDescription} from "../lib/datasetCache";
 import {useState} from 'react';
 import {useSearchParams} from 'react-router';
 import {RepoProvenance} from "./RepoProvenance.tsx";
@@ -197,6 +198,8 @@ export const DatasetActions = ({hit, isLoggedIn = false, compact = false, contex
                 params.set('harvestUrl', hit._source._harvest_url);
             }
         }
+        // The Data Player matches tools on the description, which is too long for its URL.
+        cacheDatasetDescription(hit._id, hit.description);
         // Preserve the search query for back navigation
         const currentQuery = searchParams.get('q');
         if (currentQuery) {
