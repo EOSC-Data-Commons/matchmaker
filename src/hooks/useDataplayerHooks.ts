@@ -12,7 +12,6 @@ import {
 } from '@/lib/coordinatorApi';
 import {useAuth} from './useAuth';
 import {errorKind, trackEvent} from '@/lib/analytics';
-import {extractDOI} from '@/lib/citation';
 import {readCachedDescription} from '@/lib/datasetCache';
 
 export function buildSlotToFileMapping(
@@ -125,12 +124,12 @@ export const areAllParametersMapped = (
 
 /**
  * The handle to list a dataset's files by. The coordinator looks filedb up by exactly this
- * value, and filedb keys files by the OAI-PMH record identifier, which is the bare DOI for
- * DOI-identified records. So: the record identifier when the search page sent one, else the
- * DOI out of a doi.org `datasetId`, else `datasetId` as it is.
+ * value, keyed by the OAI-PMH record identifier: the record identifier when the search page
+ * sent one, else `datasetId` as it is. A doi.org `datasetId` keeps its `https://doi.org/`
+ * prefix, because the coordinator expects the full DOI URL.
  */
 export function datasetFilesHandle(datasetId: string | null, recordId: string | null): string | null {
-    return recordId?.trim() || (datasetId && extractDOI(datasetId)) || datasetId;
+    return recordId?.trim() || datasetId;
 }
 
 export function useDataset(datasetHandle: string | null, enabled: boolean = true, repo: string = 'unknown') {

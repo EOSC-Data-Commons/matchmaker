@@ -12,9 +12,9 @@ describe("datasetFilesHandle", () => {
             .toBe("c9b0dabe-f7d8-45d9-abf4-4fca2455bbb5");
     });
 
-    it("falls back to the bare DOI of a doi.org dataset URL", () => {
-        expect(datasetFilesHandle("https://doi.org/10.15468/1wruh4", null)).toBe("10.15468/1wruh4");
-        expect(datasetFilesHandle("https://doi.org/10.15468/1wruh4", "  ")).toBe("10.15468/1wruh4");
+    it("falls back to the full doi.org dataset URL, prefix kept", () => {
+        expect(datasetFilesHandle("https://doi.org/10.15468/1wruh4", null)).toBe("https://doi.org/10.15468/1wruh4");
+        expect(datasetFilesHandle("https://doi.org/10.15468/1wruh4", "  ")).toBe("https://doi.org/10.15468/1wruh4");
     });
 
     it("keeps any other dataset id as it is", () => {

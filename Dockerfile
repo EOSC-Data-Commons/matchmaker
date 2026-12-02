@@ -1,5 +1,10 @@
-# Base image with dependencies
-FROM node:24-alpine AS base
+# Base image with dependencies. It runs on the build machine's own platform
+# ($BUILDPLATFORM), also when the image is built for another one: the dev
+# dependencies and `npm run build` only produce JavaScript, so they run once,
+# natively, instead of once per platform under QEMU emulation, where the arm64
+# `npm ci` sometimes crashed and left the publish job hanging. Only the
+# production stage's `npm ci --omit=dev` runs for each target platform.
+FROM --platform=$BUILDPLATFORM node:24-alpine AS base
 
 WORKDIR /app
 

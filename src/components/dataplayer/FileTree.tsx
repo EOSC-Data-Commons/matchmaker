@@ -2,6 +2,7 @@ import {useMemo, useState} from 'react';
 import {ChevronRight, Download, Eye, File as FileIcon, Folder, FolderOpen} from 'lucide-react';
 import {FileMeta} from '@/types/dataplayerTypes';
 import {getPreviewKind, isPreviewable} from '@/lib/filePreview';
+import {displayPathSegments} from '@/lib/filePaths';
 import {FilePreviewModal} from '@/components/dataplayer/FilePreviewModal';
 import useMatomo from '@/hooks/useMatomo';
 import {trackLink} from '@/lib/analytics';
@@ -21,13 +22,14 @@ interface TreeNode {
  * Build a nested tree from the flat file list by splitting each dataPath on "/".
  * The server marks every entry as a file (isDir is unreliable), so directories
  * are inferred purely from the path structure: any segment that is not the last
- * one in a path is treated as a folder.
+ * one in a path is treated as a folder. The Coordinator's `__ROOT__` prefix is
+ * dropped (`displayPathSegments`), so it never shows up as a folder.
  */
 const buildFileTree = (files: FileMeta[]): TreeNode[] => {
     const roots: TreeNode[] = [];
 
     for (const file of files) {
-        const segments = file.dataPath.split('/').filter(Boolean);
+        const segments = displayPathSegments(file.dataPath);
         let level = roots;
         let accPath = '';
 
