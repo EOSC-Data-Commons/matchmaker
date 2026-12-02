@@ -2,6 +2,7 @@ import {FileMeta, ToolConfig, TypedValue} from '@/types/dataplayerTypes';
 import {useState} from 'react';
 import type {ToolConfigStatus} from '@/hooks/useDataplayerHooks';
 import useMatomo from '@/hooks/useMatomo';
+import {displayPath} from '@/lib/filePaths';
 
 interface slotsMappingAndFilesSetProps {
     selectedToolId: string | null;
@@ -267,7 +268,7 @@ export const SlotsMappingAndFilesSetStep = ({
                                                     <option key="none" value="">-- Select a file to assign --</option>
                                                     {files.map((file, fileIndex) => (
                                                         <option key={fileIndex} value={fileIndex}>
-                                                            {file.filename}
+                                                            {displayPath(file.filename)}
                                                         </option>
                                                     ))}
                                                 </select>
@@ -373,7 +374,7 @@ export const SlotsMappingAndFilesSetStep = ({
                                                 key={file.dataPath}
                                                 value={file.filename}
                                             >
-                                                {file.filename}
+                                                {displayPath(file.filename)}
                                             </option>
                                         ))}
                                     </select>
