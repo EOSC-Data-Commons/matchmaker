@@ -6,7 +6,7 @@ import {useAuth} from '@/hooks/useAuth.ts';
 import {loginWithReturn} from '@/lib/authRedirect.ts';
 import dataCommonsIconBlue from '@/assets/data-commons-icon-blue.svg';
 import {DispatchResult, FileMeta, TaskState, TaskStatus, TypedValue} from '@/types/dataplayerTypes';
-import {fetchFilesMetaByDatasetHandle} from '@/lib/coordinatorApi';
+import {fetchFilesMetaByDatasetHandle, LaunchTaskError} from '@/lib/coordinatorApi';
 import {DataplayInput} from '@/components/DataplayInput';
 
 import {
@@ -88,6 +88,8 @@ export const DataplayerPage = () => {
     // Submission tracking
     const [statusMessage, setStatusMessage] = useState('');
     const [statusType, setStatusType] = useState<TaskState>('PENDING');
+    // RO-Crate JSON captured from a failed launch, offered to the user for download.
+    const [rocrateDownload, setRocrateDownload] = useState<string | null>(null);
 
     const [toolSearchText, setToolSearchText] = useState("");
 
@@ -190,6 +192,7 @@ export const DataplayerPage = () => {
             setCurrentStep("submitting");
             setStatusMessage("Preparing Virtual Research Environment metadata...");
             setStatusType("PENDING");
+            setRocrateDownload(null);
 
             console.log("selected tool id:" + selectedToolId);
             const slotToValueMapping = valueParametersMapping;
@@ -219,6 +222,7 @@ export const DataplayerPage = () => {
 
                 onError: (err) => {
                     console.error(err);
+                    setRocrateDownload(err instanceof LaunchTaskError ? err.rocrate : null);
                     setStatusMessage(err instanceof Error ? err.message : "Failed to launch the tool. Please try again.");
                     setStatusType("EXCEPTION");
                     // Stay on the monitoring step so the EXCEPTION is actually rendered.
@@ -241,6 +245,7 @@ export const DataplayerPage = () => {
         resetDataset();
         setFilesMapping({});
         setValueParametersMapping({});
+        setRocrateDownload(null);
         resetTask();
     };
 
@@ -396,6 +401,7 @@ export const DataplayerPage = () => {
                                     toolConfig={toolConfig}
                                     taskId={taskId}
                                     taskResult={taskResult}
+                                    rocrate={rocrateDownload}
                                     onStartOver={handleStartOver}
                                     onBackToConfig={() => setCurrentStep('map-files')}
                                 />

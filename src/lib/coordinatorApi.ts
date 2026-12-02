@@ -167,11 +167,37 @@ export async function startLaunchTask(
     });
 
     if (!res.ok) {
-        throw new Error(`Failed to start task: ${res.status} ${res.statusText}`)
+        // The server sends the reason, and for a launch the dispatcher rejected also the
+        // RO-Crate it was sent, so the user can see why and download what was submitted.
+        let reason = "";
+        let rocrate: string | null = null;
+        try {
+            const body = await res.json();
+            if (typeof body?.error === "string") reason = body.error.trim();
+            if (body?.rocrate && typeof body.rocrate === "object") {
+                // Indented: the download exists to be read.
+                rocrate = JSON.stringify(body.rocrate, null, 2);
+            }
+        } catch {
+            // non-JSON error body (e.g. a proxy error page); fall back to the status
+        }
+        throw new LaunchTaskError(
+            `Failed to start task: ${reason || `${res.status} ${res.statusText}`.trim()}`,
+            rocrate,
+        );
     }
 
     const taskId: TaskId = await res.json();
     return taskId;
+}
+
+// Error thrown when the coordinator fails to start a task, carrying the RO-Crate
+// the dispatcher rejected (as indented JSON) when there was one.
+export class LaunchTaskError extends Error {
+    constructor(message: string, public readonly rocrate: string | null = null) {
+        super(message);
+        this.name = "LaunchTaskError";
+    }
 }
 
 export function taskStatusAsEventSource(taskId: TaskId): EventSource {
