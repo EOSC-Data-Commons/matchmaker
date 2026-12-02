@@ -28,11 +28,20 @@ interface CachedDescription {
 
 /**
  * A description as the plain text tools are matched on: no HTML, single spaces, at most
- * `MAX_MATCH_TEXT_CHARS` characters. Empty when there is nothing to match on. The server applies
- * it again to whatever a client posts.
+ * `MAX_MATCH_TEXT_CHARS` characters. Empty when there is nothing to match on.
  */
 export function descriptionForMatching(description: string | null | undefined): string {
-    return stripHtml(description ?? "").replace(/\s+/g, " ").trim().slice(0, MAX_MATCH_TEXT_CHARS);
+    return matchText(stripHtml(description ?? ""));
+}
+
+/**
+ * Single spaces and at most `MAX_MATCH_TEXT_CHARS` characters, in linear time. This is all the
+ * server does to a description a client posts: it does not parse HTML in client input, because the
+ * regexes in `stripHtml` can take polynomial time on a crafted string (CodeQL js/polynomial-redos).
+ * The Data Player posts text that `descriptionForMatching` already cleaned.
+ */
+export function matchText(text: string): string {
+    return text.replace(/\s+/g, " ").trim().slice(0, MAX_MATCH_TEXT_CHARS);
 }
 
 /** Leaves the description of `datasetId` for the Data Player, if there is one to match on. */

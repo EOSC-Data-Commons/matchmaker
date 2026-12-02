@@ -24,7 +24,7 @@ import {
     mapToolKindToTyp,
 } from "./src/lib/server/grpcClient";
 
-import {descriptionForMatching} from "./src/lib/datasetCache";
+import {matchText} from "./src/lib/datasetCache";
 import {signPreviewUrl, verifyPreviewUrl} from "./src/lib/server/previewSigning";
 import {isSafePublicUrl, resolvesToPublicAddress} from "./src/lib/server/previewUrlGuard";
 import {isLoginPath, withIdpHint} from "./src/lib/server/idpHint";
@@ -376,8 +376,9 @@ const matchAiRateLimit = rateLimit({
 });
 
 // Suggests tools for a dataset from its description. The Data Player posts the description the
-// search page left for it in localStorage (`src/lib/datasetCache.ts`); a client can post anything,
-// so it is reduced to plain text and capped here again before it reaches the LLM.
+// search page left for it in localStorage (`src/lib/datasetCache.ts`), already plain text. A client
+// can post anything, so the length is capped here again before it reaches the LLM (`matchText`,
+// which deliberately does not parse HTML: see there).
 app.post("/api/coordinator/tool/match_ai", matchAiRateLimit, async (req, res) => {
     try {
         getEgiToken(req);
@@ -391,7 +392,7 @@ app.post("/api/coordinator/tool/match_ai", matchAiRateLimit, async (req, res) =>
         res.status(400).json({error: "description must be a string"});
         return;
     }
-    const text = descriptionForMatching(description);
+    const text = matchText(description);
     // Nothing to match on.
     if (!text) {
         res.json({});

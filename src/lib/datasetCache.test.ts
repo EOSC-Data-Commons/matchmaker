@@ -5,6 +5,7 @@ import {
     MAX_MATCH_TEXT_CHARS,
     cacheDatasetDescription,
     descriptionForMatching,
+    matchText,
     readCachedDescription,
 } from "./datasetCache";
 
@@ -83,5 +84,15 @@ describe("datasetCache", () => {
     it("reduces any text to what is matched on", () => {
         expect(descriptionForMatching("  <b>Leaf</b>\tarea &amp; index ")).toBe("Leaf area & index");
         expect(descriptionForMatching(undefined)).toBe("");
+    });
+
+    it("only collapses and caps posted text, without parsing HTML, so crafted input stays linear", () => {
+        expect(matchText("  Leaf\n\n area <b>index</b> ")).toBe("Leaf area <b>index</b>");
+
+        // The input CodeQL warns about for the HTML regexes, at the size of the server's body limit
+        const crafted = "<style".repeat(16_000);
+        const started = performance.now();
+        expect(matchText(crafted)).toHaveLength(MAX_MATCH_TEXT_CHARS);
+        expect(performance.now() - started).toBeLessThan(100);
     });
 });
