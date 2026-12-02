@@ -15,22 +15,22 @@ import {
     launchTool,
     GetArtifactRequest,
     GetToolRequest,
-    MatchToolsByDataRequest,
     MonitorStateRequest,
     MonitorStateResponse,
     SearchToolsByTextRequest,
+    MatchToolsByDescriptionRequest,
     ToolState_State,
     GrpcSlotToSlot,
     mapToolKindToTyp,
 } from "./src/lib/server/grpcClient";
 
+import {matchText} from "./src/lib/datasetCache";
 import {signPreviewUrl, verifyPreviewUrl} from "./src/lib/server/previewSigning";
 import {isSafePublicUrl, resolvesToPublicAddress} from "./src/lib/server/previewUrlGuard";
 import {isLoginPath, withIdpHint} from "./src/lib/server/idpHint";
 
 import type {
     ApiKeysResponse,
-    FileMeta,
     TaskState,
     TaskStatus,
     ToolConfig,
@@ -363,19 +363,47 @@ app.get("/api/coordinator/tasks-result/:taskId", async (req, res) => {
     }
 });
 
-app.use(express.json());
-app.post("/api/coordinator/tool/match", async (req, res) => {
-    const client = getToolSrcClient();
-    try {
-        // XXX: @reggie here is the abstract interface to the tool registry.
-        const {files} = req.body as { files: FileMeta[] };
-        const grpc_req: MatchToolsByDataRequest = {
-            files: files
-                .filter(f => !f.isDir)
-                .map(f => (fileMetaToFileEntry(f))),
-        };
+// Every match costs the coordinator an LLM call, so the route is for signed-in users only (the
+// Data Player is behind login anyway) and limited per IP like the FAIR runs. Opening the Data
+// Player makes one request, plus one per "Try again". Keyed on `req.ip`, with the same
+// reverse-proxy caveat as `previewRateLimit`.
+const matchAiRateLimit = rateLimit({
+    windowMs: 60_000,
+    limit: 20,
+    standardHeaders: "draft-7",
+    legacyHeaders: false,
+    message: {error: "Too many tool suggestion requests. Please wait a minute and try again."},
+});
 
-        client.matchToolsByData(grpc_req, (err, response) => {
+// Suggests tools for a dataset from its description. The Data Player posts the description the
+// search page left for it in localStorage (`src/lib/datasetCache.ts`), already plain text. A client
+// can post anything, so the length is capped here again before it reaches the LLM (`matchText`,
+// which deliberately does not parse HTML: see there).
+app.post("/api/coordinator/tool/match_ai", matchAiRateLimit, async (req, res) => {
+    try {
+        getEgiToken(req);
+    } catch {
+        res.status(401).json({error: "Log in to get tool suggestions"});
+        return;
+    }
+
+    const {description} = (req.body ?? {}) as { description?: unknown };
+    if (typeof description !== "string") {
+        res.status(400).json({error: "description must be a string"});
+        return;
+    }
+    const text = matchText(description);
+    // Nothing to match on.
+    if (!text) {
+        res.json({});
+        return;
+    }
+
+    try {
+        const client = getToolSrcClient();
+        const grpc_req: MatchToolsByDescriptionRequest = {text};
+
+        client.matchToolsByDescription(grpc_req, (err, response) => {
             if (err) {
                 console.error(err);
                 res.status(grpcErrorToHttpStatus(err)).json({error: err.message || String(err)});

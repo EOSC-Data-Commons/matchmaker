@@ -57,8 +57,8 @@ describe("analytics", () => {
         });
 
         it("keeps a zero value rather than dropping it as falsy", () => {
-            trackEvent("Data Player", "tools_listed", "file_match", 0);
-            expect(paq()[0]).toEqual(["trackEvent", "Data Player", "tools_listed", "file_match", 0]);
+            trackEvent("Data Player", "tools_listed", "description_match", 0);
+            expect(paq()[0]).toEqual(["trackEvent", "Data Player", "tools_listed", "description_match", 0]);
         });
 
         it("does nothing when the tracker has not loaded", () => {

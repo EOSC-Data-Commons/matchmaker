@@ -4,30 +4,31 @@ import { UserInfo } from "@/hooks/useAuth";
 import {DispatchResult, FileMeta, TaskId, ToolConfig, TypedValue, TypLaunchToolRequest} from "../types/dataplayerTypes";
 import {ServerError} from "./api";
 
-export async function matchToolsByFiles(
-    files: FileMeta[],
+/**
+ * Tools suggested for a dataset, which the coordinator matches against the dataset's description.
+ * The description is the one the search page left for the Data Player (`datasetCache.ts`).
+ */
+export async function matchToolsByDescription(
+    description: string,
+    signal?: AbortSignal,
 ): Promise<Record<string, ToolConfig>> {
-    // NOTE: (jyu) if there are too many files, this will reach the payload size limit.
-    // We don't yet have good matching mechanism thus we don't know what to pass to the tool-registry.
-    // This function need rework after there are viable matching mechanism from T5.3 Packaging hub
-    const MAX_FILES = 10;
-    if (files.length > MAX_FILES) {
-        console.warn(`matchToolsByFiles: ${files.length} files received, truncating to ${MAX_FILES}. Tool results may be incomplete.`);
-    }
-    const filesToMatch = files.slice(0, MAX_FILES);
-    const res = await fetch(`/api/coordinator/tool/match`, {
+    const res = await fetch(`/api/coordinator/tool/match_ai`, {
         method: "POST",
         headers: {
             "Content-Type": "application/json",
             "Accept": "application/json",
         },
-        body: JSON.stringify({
-            files: filesToMatch,
-        }),
+        body: JSON.stringify({description}),
+        signal,
     });
 
     if (!res.ok) {
-        throw new Error(`Failed to match tools: ${res.status} ${res.statusText}`)
+        // A 5xx is the coordinator failing, as for the file listing.
+        if (res.status >= 500) throw new ServerError(res.status);
+        if (res.status === 429) {
+            throw new Error("Too many tool suggestion requests. Please wait a minute and try again.");
+        }
+        throw new Error(`The request was rejected (${res.status} ${res.statusText}).`);
     }
 
     const tools: Record<string, ToolConfig> = await res.json();

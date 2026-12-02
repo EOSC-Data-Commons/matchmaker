@@ -7,6 +7,7 @@ import type {BackendDataset} from "@/types/commons";
 import type {DatasetContext} from "@/lib/analytics";
 import {loginWithReturn} from "@/lib/authRedirect";
 import {DatasetActions} from "./SearchResultItem";
+import {readCachedDescription} from "@/lib/datasetCache";
 
 // loginWithReturn does a full-page navigation, which the test DOM cannot perform.
 vi.mock("@/lib/authRedirect", () => ({
@@ -56,6 +57,20 @@ describe("DatasetActions", () => {
             const url = vi.mocked(window.open).mock.calls[0][0] as string;
             return new URL(url, "http://localhost").searchParams;
         };
+
+        it("passes the title, and leaves the description for the data player in localStorage, not in the URL", async () => {
+            const user = userEvent.setup();
+            localStorage.clear();
+            const hit = makeDataset({title: "Ocean Temperatures 2023", description: "<p>Sea surface</p> " + "x".repeat(20_000)});
+            renderActions(hit, {isLoggedIn: true});
+
+            await user.click(screen.getByRole("button", {name: /View dataset/}));
+            const params = openedParams();
+            expect(params.get("title")).toBe("Ocean Temperatures 2023");
+            expect(params.has("description")).toBe(false);
+            expect(readCachedDescription(params.get("datasetId"))).toMatch(/^Sea surface x+$/);
+            localStorage.clear();
+        });
 
         it("passes the filedb record identifier and its endpoint to the data player", async () => {
             const user = userEvent.setup();

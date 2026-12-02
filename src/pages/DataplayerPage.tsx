@@ -14,7 +14,7 @@ import {
     areAllParametersMapped,
     datasetFilesHandle,
     useDataset,
-    useFilesToQueryTool,
+    useDatasetToQueryTool,
     useSearchTextToQueryTool,
     useSelectedToolId,
 } from '@/hooks/useDataplayerHooks';
@@ -68,7 +68,6 @@ export const DataplayerPage = () => {
     // File management
     const [filesMapping, setFilesMapping] = useState<Record<string, [FileMeta, string]>>({});
     const [valueParametersMapping, setValueParametersMapping] = useState<Record<string, TypedValue>>({});
-    const [filesError, setFilesError] = useState<string | null>(null);
 
 
     const isAuthenticated = !userLoading && !!user;
@@ -92,19 +91,24 @@ export const DataplayerPage = () => {
 
     const [toolSearchText, setToolSearchText] = useState("");
 
-    const {queryToolResults: toolMatchResults} = useFilesToQueryTool(files);
+    // Suggested tools, matched on the description the search page left in localStorage for this
+    // dataset. A link opened without a Play click (a shared one) gets no suggestions.
+    const {
+        queryToolResults: toolMatchResults,
+        isLoading: isToolMatchLoading,
+        error: toolMatchError,
+        retry: retryToolMatch,
+    } = useDatasetToQueryTool(datasetUrl, isAuthenticated);
     const {
         debouncedSearch,
         queryToolResults: toolSearchResults,
         searchError
     } = useSearchTextToQueryTool(toolSearchText);
 
-    // if user start type text to search, give the search result
-    // otherwise, output the tool match result.
-    const queryToolResults =
-        debouncedSearch.trim().length >= 2
-            ? toolSearchResults
-            : toolMatchResults;
+    // Once the user types a search, the list shows its results instead of the suggestions, and
+    // the suggestions' loading state and error no longer apply to it.
+    const isTextSearch = debouncedSearch.trim().length >= 2;
+    const queryToolResults = isTextSearch ? toolSearchResults : toolMatchResults;
 
     const {
         toolConfig,
@@ -175,15 +179,7 @@ export const DataplayerPage = () => {
         if (!tool_id) return;
 
         setSelectedToolId(tool_id);
-        setFilesError(null);
-
-        try {
-            setCurrentStep('map-files');
-        } catch (error) {
-            console.error('Error fetching files:', error);
-            const errorMessage = error instanceof Error ? error.message : 'Unknown error';
-            setFilesError(`Failed to load files: ${errorMessage}`);
-        }
+        setCurrentStep('map-files');
     };
 
     const {taskId, taskResult, launch, resetTask} = useTaskLauncher();
@@ -364,12 +360,12 @@ export const DataplayerPage = () => {
                                 <ToolSelectionStep
                                     toolSearchText={toolSearchText}
                                     setToolSearchText={setToolSearchText}
-                                    isFilesLoading={isFilesLoading}
+                                    isToolsLoading={!isTextSearch && isToolMatchLoading}
                                     queryToolResults={queryToolResults}
                                     handleToolSelect={handleToolSelect}
-                                    filesError={filesError}
-                                    searchError={debouncedSearch.trim().length >= 2 ? searchError : null}
-                                    selectedToolId={selectedToolId}
+                                    searchError={isTextSearch ? searchError : null}
+                                    matchError={isTextSearch ? null : toolMatchError}
+                                    onRetryMatch={retryToolMatch}
                                 />
                             )}
                             {currentStep === 'map-files' && (
