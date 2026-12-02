@@ -2,6 +2,28 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.15.0] - 02/12/2026
+
+- The Data Player now suggests tools from the dataset's description instead of its files. The Play button hands the
+  description over in the browser, so a Data Player link opened without clicking Play (a shared one, for example)
+  gets no suggestions. Searching for a tool by name still works.
+- While suggestions load, the tool list says "Finding tools that match this dataset…" instead of "No tools found.". If
+  the suggestions cannot be fetched, the page says so and offers "Try again".
+- Tool suggestions need a signed-in user and are limited to 20 requests per minute per IP, since each one is an AI
+  call.
+- A failed tool launch now shows the reason it failed instead of only the HTTP status.
+- When the dispatcher rejects a launch, "Download RO-Crate" saves the RO-Crate it was sent, with a note that it can be
+  submitted at player.eosc-data-commons.eu.
+- When a tool search fails because the tool registry did not answer, the Data Player says so and, when it is known,
+  links the request that was sent to the registry, so its response can be checked directly.
+- Matomo: the tool suggestions are now reported as `tools_listed` with the name `description_match` instead of
+  `file_match`, and added `rocrate_downloaded`.
+- Updated `react-router` and the `@react-router` packages to 8.5.3 and `http-proxy-middleware` to 3.0.11, and raised
+  the `minimatch` and `ws` overrides, clearing the current npm audit advisories.
+- Removed `grpc-tools` from the development dependencies, as it pulls in a `tar` version with open advisories. The new
+  `npm run generate:proto` script fetches it with `npx` when needed.
+- Updated the `req-packager` submodule.
+
 ## [0.14.2] - 26/11/2026
 
 - The Data Player asks for a dataset's files by its record identifier from the search index. Records without one are
