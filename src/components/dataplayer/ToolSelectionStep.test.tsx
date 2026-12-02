@@ -13,6 +13,7 @@ const renderStep = (overrides: Partial<Parameters<typeof ToolSelectionStep>[0]> 
             queryToolResults={{}}
             handleToolSelect={async () => {}}
             searchError={null}
+            toolRegistryUrl={null}
             matchError={null}
             onRetryMatch={() => {}}
             {...overrides}
@@ -44,5 +45,20 @@ describe("ToolSelectionStep", () => {
 
         await user.click(screen.getByRole("button", {name: "Try again"}));
         expect(onRetryMatch).toHaveBeenCalledOnce();
+    });
+
+    it("links the request the registry did not answer", () => {
+        const url = "https://tool-registry-api.example.org/api/v1/tools/search?q=fasta&limit=6";
+        renderStep({searchError: "The tool registry did not answer this search.", toolRegistryUrl: url});
+
+        expect(screen.getByText("The tool registry did not answer this search.")).toBeInTheDocument();
+        expect(screen.getByRole("link", {name: url})).toHaveAttribute("href", url);
+    });
+
+    it("shows a search error without a link when there is no registry request", () => {
+        renderStep({searchError: "Failed to search tools: query too long"});
+
+        expect(screen.getByText("Failed to search tools: query too long")).toBeInTheDocument();
+        expect(screen.queryByRole("link")).not.toBeInTheDocument();
     });
 });

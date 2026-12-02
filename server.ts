@@ -29,6 +29,7 @@ import {signPreviewUrl, verifyPreviewUrl} from "./src/lib/server/previewSigning"
 import {isSafePublicUrl, resolvesToPublicAddress} from "./src/lib/server/previewUrlGuard";
 import {isLoginPath, withIdpHint} from "./src/lib/server/idpHint";
 import {splitLaunchError} from "./src/lib/server/launchError";
+import {toolRegistryFailure} from "./src/lib/server/toolSearchError";
 
 import type {
     ApiKeysResponse,
@@ -447,6 +448,17 @@ app.get("/api/coordinator/tool/search", async (req, res) => {
         client.searchToolsByText(grpc_req, (err, response) => {
             if (err) {
                 console.error(err);
+                // The coordinator reports a registry that did not answer as NOT_FOUND. Say so as a
+                // bad gateway, with the request it sent, so the UI can show the registry's response.
+                const registry = toolRegistryFailure(err);
+                if (registry) {
+                    res.status(502).json({
+                        error: err.message || String(err),
+                        registryFailed: true,
+                        registryUrl: registry.url,
+                    });
+                    return;
+                }
                 res.status(grpcErrorToHttpStatus(err)).json({error: err.message || String(err)});
                 return;
             }
