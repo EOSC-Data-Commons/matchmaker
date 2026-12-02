@@ -3,16 +3,11 @@
  *
  * Prerequisites — run once to generate types from your .proto:
  *
- * npx protoc \
- *   --plugin=./node_modules/.bin/protoc-gen-ts_proto \
- *   --ts_proto_out=./src/lib/server/generated \
- *   --ts_proto_opt=outputServices=grpc-js,esModuleInterop=true,env=node,useOptionals=messages \
- *   --proto_path=./req-packager/proto \
- *   ./req-packager/proto/coordinator.proto
+ *   npm run generate:proto
  *
- * Install deps:
+ * Install deps (the script fetches grpc-tools, for its bundled protoc, with npx):
  *   npm install @grpc/grpc-js
- *   npm install -D ts-proto grpc-tools typescript
+ *   npm install -D ts-proto typescript
  */
 
 import * as grpc from "@grpc/grpc-js";

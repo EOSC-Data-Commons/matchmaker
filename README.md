@@ -156,13 +156,11 @@ Check https://git-scm.com/book/en/v2/Git-Tools-Submodules for more information f
 Generate the TypeScript code that holds grpc related types and functions by:
 
 ```console
-npx protoc \
-  --plugin=./node_modules/.bin/protoc-gen-ts_proto \
-  --ts_proto_out=./src/lib/server/generated \
-  --ts_proto_opt=outputServices=grpc-js,esModuleInterop=true,env=node,useOptionals=messages \
-  --proto_path=./req-packager/proto \
-  ./req-packager/proto/coordinator.proto
+npm run generate:proto
 ```
+
+The script runs the `protoc` bundled with `grpc-tools`, which `npx` fetches on demand. `grpc-tools` is not a
+dev dependency: its installer pulls in a version of `tar` that fails `npm audit`.
 
 This will generate a `./src/lib/server/generated/coordinator.ts` file that contains all types to be implemented for a
 client.
