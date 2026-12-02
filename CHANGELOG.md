@@ -2,6 +2,19 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.15.1] - 02/12/2026
+
+- The Data Player no longer shows a `__ROOT__` folder at the top of a file list the Coordinator crawled through
+  datahugger, and the file dropdowns in the mapping step no longer start file names with `__ROOT__/`. The paths sent
+  to the Coordinator at launch are unchanged.
+- The Data Player again asks for the files of a dataset without a record identifier by its full dataset URL. Since
+  0.14.2 a doi.org URL was sent as the bare DOI, but the Coordinator needs the `https://doi.org/` prefix to crawl the
+  dataset through datahugger. Records with a record identifier are still looked up by it.
+- The Docker image installs its dependencies and builds the app once, on the build machine's own platform, instead
+  of once per platform. Only the production dependencies are installed for each platform. Before, the arm64 install
+  ran under emulation, where it sometimes crashed and left the publish job waiting until GitHub stopped it after 6
+  hours; this is why no `0.13.0` and `0.14.1` images were published. The publish job now stops after 30 minutes.
+
 ## [0.15.0] - 02/12/2026
 
 - The Data Player now suggests tools from the dataset's description instead of its files. The Play button hands the
