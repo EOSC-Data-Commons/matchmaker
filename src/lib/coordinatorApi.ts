@@ -34,7 +34,13 @@ export async function matchToolsByFiles(
     return tools;
 }
 
-export async function fetchFilesMetaByDatasetHandle(query: DatasetFilesQuery): Promise<FileMeta[]> {
+/** The file listing plus where it came from (filedb vs datahugger). */
+export interface FilesByDataset {
+    files: FileMeta[];
+    source: string | null;
+}
+
+export async function fetchFilesMetaByDatasetHandle(query: DatasetFilesQuery): Promise<FilesByDataset> {
     const params = new URLSearchParams();
     if (query.datasetUrl) {
         params.set("handle", query.datasetUrl);
@@ -55,8 +61,8 @@ export async function fetchFilesMetaByDatasetHandle(query: DatasetFilesQuery): P
         throw new Error(`File listing rejected for dataset handle: ${res.status} ${res.statusText}`);
     }
 
-    const files: FileMeta[] = await res.json();
-    return files;
+    const {files, source}: {files: FileMeta[]; source: string | null} = await res.json();
+    return {files, source};
 }
 
 /** A preview request the proxy will reject, carrying the status so the UI can

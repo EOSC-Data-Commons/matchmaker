@@ -489,7 +489,7 @@ app.get("/api/coordinator/files", async (req, res) => {
     try {
         const token = getEgiToken(req);
         // XXX: where error goes if url is invalid?? Should we give this to user??
-        const files = await fetchDatasetFilesFromDatahuggerByUrl(
+        const {files, source} = await fetchDatasetFilesFromDatahuggerByUrl(
             {datasetUrl: handle, recordId, harvestUrl},
             token,
         );
@@ -499,7 +499,7 @@ app.get("/api/coordinator/files", async (req, res) => {
         for (const file of files) {
             if (file.downloadUrl) file.previewSig = signPreviewUrl(file.downloadUrl);
         }
-        res.json(files);
+        res.json({files, source});
     } catch (err) {
         console.error("Error fetching files:", err);
         res.status(500).json({error: "Failed to fetch files"});
