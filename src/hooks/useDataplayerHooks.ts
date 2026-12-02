@@ -4,7 +4,7 @@ import {
     fetchFilesMetaByDatasetHandle,
     getDispatchResultById,
     getToolById,
-    matchToolsByDataset,
+    matchToolsByRecord,
     searchToolsByText,
     startLaunchTask,
     taskStatusAsEventSource
@@ -178,21 +178,26 @@ export function useDataset(datasetHandle: string | null, enabled: boolean = true
 
 /**
  * Tools suggested for a dataset, matched by the coordinator against the dataset's description,
- * which the server reads from the search index by `datasetId`. Waits for `enabled` (a signed-in
- * user) because every match costs an LLM call.
+ * which it reads from datasetdb by the record's key (`recordId` + `harvestUrl` of the search hit).
+ * Without a key, as for a federated Zenodo hit or a link from before the search page sent one,
+ * there is nothing to look up and nothing is asked. Waits for `enabled` (a signed-in user) because
+ * every match costs an LLM call.
  */
-export function useDatasetToQueryTool(datasetId: string | null, enabled: boolean) {
+export function useDatasetToQueryTool(recordId: string | null, harvestUrl: string | null, enabled: boolean) {
     const [attempt, setAttempt] = useState(0);
-    // The answer to one request, tagged with the dataset and attempt it was for, so a stale answer
+    // The answer to one request, tagged with the record and attempt it was for, so a stale answer
     // never shows and loading needs no state of its own.
     const [answer, setAnswer] = useState<ToolMatchAnswer | null>(null);
-    const requestKey = datasetId ? `${attempt}:${datasetId}` : null;
+    const id = recordId?.trim() || null;
+    const url = harvestUrl?.trim() || null;
+    // JSON, so that no two different keys produce the same request key
+    const requestKey = id && url ? JSON.stringify([attempt, url, id]) : null;
 
     useEffect(() => {
-        if (!requestKey || !datasetId || !enabled) return;
+        if (!requestKey || !id || !url || !enabled) return;
 
         const controller = new AbortController();
-        matchToolsByDataset(datasetId, controller.signal)
+        matchToolsByRecord({recordId: id, harvestUrl: url}, controller.signal)
             .then((tools) => {
                 if (controller.signal.aborted) return;
                 setAnswer({key: requestKey, tools, error: null});
@@ -207,7 +212,7 @@ export function useDatasetToQueryTool(datasetId: string | null, enabled: boolean
 
         // Cancels the request itself, not only its answer, so a closed page stops paying for it.
         return () => controller.abort();
-    }, [requestKey, datasetId, enabled]);
+    }, [requestKey, id, url, enabled]);
 
     const retry = useCallback(() => setAttempt((n) => n + 1), []);
     const current = answer && answer.key === requestKey ? answer : null;

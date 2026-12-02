@@ -175,7 +175,8 @@ describe("useDataset analytics", () => {
 });
 
 describe("useDatasetToQueryTool", () => {
-    const DATASET_ID = "https://doi.org/10.1/x";
+    const RECORD_ID = "10.17026/DANS-XTE-8M9R";
+    const HARVEST_URL = "https://ssh.datastations.nl/oai";
     const tool: ToolConfig = {name: "Jupyter", description: "Notebooks", slots: [], typ: "DatasetOnly"};
 
     beforeEach(() => {
@@ -188,13 +189,13 @@ describe("useDatasetToQueryTool", () => {
         delete (window as Partial<Window>)._paq;
     });
 
-    it("sends only the dataset id, then lists and counts the suggestions", async () => {
+    it("sends only the record's key, then lists and counts the suggestions", async () => {
         const bodies: unknown[] = [];
         server.use(http.post("/api/coordinator/tool/match_ai", async ({request}) => {
             bodies.push(await request.json());
             return HttpResponse.json({t1: tool, t2: tool});
         }));
-        const {result} = renderHook(() => useDatasetToQueryTool(DATASET_ID, true));
+        const {result} = renderHook(() => useDatasetToQueryTool(` ${RECORD_ID} `, HARVEST_URL, true));
 
         // Loading from the first render, so the page never flashes "No tools found."
         expect(result.current.isLoading).toBe(true);
@@ -202,7 +203,7 @@ describe("useDatasetToQueryTool", () => {
 
         expect(Object.keys(result.current.queryToolResults)).toEqual(["t1", "t2"]);
         expect(result.current.error).toBeNull();
-        expect(bodies).toEqual([{datasetId: DATASET_ID}]);
+        expect(bodies).toEqual([{recordId: RECORD_ID, harvestUrl: HARVEST_URL}]);
         expect(events()).toContainEqual(["trackEvent", "Data Player", "tools_listed", "description_match", 2]);
     });
 
@@ -212,7 +213,7 @@ describe("useDatasetToQueryTool", () => {
             calls += 1;
             return HttpResponse.json({});
         }));
-        const {result, rerender} = renderHook(({enabled}) => useDatasetToQueryTool(DATASET_ID, enabled), {
+        const {result, rerender} = renderHook(({enabled}) => useDatasetToQueryTool(RECORD_ID, HARVEST_URL, enabled), {
             initialProps: {enabled: false},
         });
 
@@ -226,9 +227,14 @@ describe("useDatasetToQueryTool", () => {
         expect(events()).toContainEqual(["trackEvent", "Data Player", "tools_listed", "description_match", 0]);
     });
 
-    it("asks nothing and is not loading without a dataset", () => {
+    it.each([
+        ["no record", null, null],
+        ["a record id without its harvest URL", RECORD_ID, null],
+        ["a harvest URL without a record id", null, HARVEST_URL],
+        ["a blank record id", "  ", HARVEST_URL],
+    ])("asks nothing and is not loading with %s", (_case, recordId, harvestUrl) => {
         // An unexpected request would fail the test: MSW rejects unhandled ones.
-        const {result} = renderHook(() => useDatasetToQueryTool(null, true));
+        const {result} = renderHook(() => useDatasetToQueryTool(recordId, harvestUrl, true));
 
         expect(result.current.isLoading).toBe(false);
         expect(result.current.queryToolResults).toEqual({});
@@ -239,9 +245,9 @@ describe("useDatasetToQueryTool", () => {
         let calls = 0;
         server.use(http.post("/api/coordinator/tool/match_ai", () => {
             calls += 1;
-            return calls === 1 ? new HttpResponse(null, {status: 502}) : HttpResponse.json({t1: tool});
+            return calls === 1 ? new HttpResponse(null, {status: 503}) : HttpResponse.json({t1: tool});
         }));
-        const {result} = renderHook(() => useDatasetToQueryTool(DATASET_ID, true));
+        const {result} = renderHook(() => useDatasetToQueryTool(RECORD_ID, HARVEST_URL, true));
 
         await waitFor(() => expect(result.current.error).not.toBeNull());
         expect(result.current.isLoading).toBe(false);
@@ -259,7 +265,7 @@ describe("useDatasetToQueryTool", () => {
 
     it("explains a rate limit in plain words", async () => {
         server.use(http.post("/api/coordinator/tool/match_ai", () => new HttpResponse(null, {status: 429})));
-        const {result} = renderHook(() => useDatasetToQueryTool(DATASET_ID, true));
+        const {result} = renderHook(() => useDatasetToQueryTool(RECORD_ID, HARVEST_URL, true));
 
         await waitFor(() => expect(result.current.error).toMatch(/wait a minute/));
     });

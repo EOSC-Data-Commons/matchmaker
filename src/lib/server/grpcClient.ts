@@ -40,7 +40,7 @@ export {
     MonitorStateRequest,
     MonitorStateResponse,
     SearchToolsByTextRequest,
-    MatchToolsByDescriptionRequest,
+    MatchToolsByRecordRequest,
     ToolState_State,
 } from "./generated/coordinator";
 

@@ -91,14 +91,14 @@ export const DataplayerPage = () => {
 
     const [toolSearchText, setToolSearchText] = useState("");
 
-    // Suggested tools, matched on the dataset's description. Only the id is sent; the server
-    // reads the description from the search index.
+    // Suggested tools, matched on the dataset's description. Only the record's key is sent; the
+    // coordinator reads the description from datasetdb.
     const {
         queryToolResults: toolMatchResults,
         isLoading: isToolMatchLoading,
         error: toolMatchError,
         retry: retryToolMatch,
-    } = useDatasetToQueryTool(datasetUrl, isAuthenticated);
+    } = useDatasetToQueryTool(searchParams.get('recordId'), searchParams.get('harvestUrl'), isAuthenticated);
     const {
         debouncedSearch,
         queryToolResults: toolSearchResults,
