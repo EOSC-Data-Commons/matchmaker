@@ -21,5 +21,12 @@ export const displayPathSegments = (path: string): string[] => {
     return segments;
 };
 
-/** {@link displayPathSegments} joined back into a path, e.g. `data/a.csv`. */
-export const displayPath = (path: string): string => displayPathSegments(path).join('/');
+const LEADING_ROOT = new RegExp(`^/*${DATASET_ROOT_SEGMENT}/+`);
+
+/**
+ * A file path as shown to the user: `__ROOT__/data/a.csv` is `data/a.csv`. Only a
+ * leading `__ROOT__/` is removed; any other path is returned exactly as it is, so a
+ * download URL that filedb sends as the path keeps its `https://`. A path that is
+ * only `__ROOT__` keeps it, as in {@link displayPathSegments}.
+ */
+export const displayPath = (path: string): string => path.replace(LEADING_ROOT, '') || path;
