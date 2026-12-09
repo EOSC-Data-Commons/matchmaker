@@ -142,12 +142,22 @@ export const MonitoringStep = ({
                                 Your tool has been successfully provisioned in the Virtual Research Environment.
                             </p>
                         </div>
-                        <button
-                            onClick={() => openTool(taskResult.url)}
-                            className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-md bg-white border border-eosc-border px-6 py-2.5 text-sm font-light text-eosc-text hover:bg-gray-50 hover:border-eosc-light-blue transition-colors whitespace-nowrap cursor-pointer"
-                        >
-                            Open the tool →
-                        </button>
+                        <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+                            {rocrate && (
+                                <button
+                                    onClick={downloadRocrate}
+                                    className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-md bg-blue-600 hover:bg-blue-700 text-white px-6 py-2.5 text-sm font-light transition-colors cursor-pointer"
+                                >
+                                    Download RO-Crate
+                                </button>
+                            )}
+                            <button
+                                onClick={() => openTool(taskResult.url)}
+                                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-md bg-white border border-eosc-border px-6 py-2.5 text-sm font-light text-eosc-text hover:bg-gray-50 hover:border-eosc-light-blue transition-colors whitespace-nowrap cursor-pointer"
+                            >
+                                Open the tool →
+                            </button>
+                        </div>
                     </div>
                 )}
 

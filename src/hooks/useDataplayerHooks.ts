@@ -51,7 +51,7 @@ export function useTaskLauncher() {
         files: Record<string, FileMeta>,
         callbacks: {
             onState: (data: TaskStatus) => void;
-            onSuccess: () => void;
+            onSuccess: (rocrate: string | null) => void;
             onError: (err: unknown) => void;
         },
         // Analytics only: the registry name reads better in a report than a uuid.
@@ -70,7 +70,7 @@ export function useTaskLauncher() {
         try {
             esRef.current?.close();
 
-            const id = await startLaunchTask(userInfo, toolId, datasetUrl, datasetTitle, value_mapping, files);
+            const {taskId: id, rocrate} = await startLaunchTask(userInfo, toolId, datasetUrl, datasetTitle, value_mapping, files);
             setTaskId(id);
 
             const es = taskStatusAsEventSource(id);
@@ -94,7 +94,7 @@ export function useTaskLauncher() {
                     const result = await getDispatchResultById(id);
                     setTaskResult(result);
                     trackEvent('Data Player', 'launch_succeeded', `${toolName}:${datasetRef}`, Date.now() - submittedAt);
-                    callbacks.onSuccess();
+                    callbacks.onSuccess(rocrate);
                 } else if (data.state === "EXCEPTION" || data.state === "DROPPED") {
                     es.close();
                     esRef.current = null;

@@ -235,7 +235,7 @@ app.post("/api/coordinator/start-task", async (req, res) => {
         const file_entries = Object.fromEntries(
             Object.entries(files).filter(([, file]) => !file.isDir).map(([key, file]) => [key, fileMetaToFileEntry(file)])
         );
-        const taskId = await launchTool(
+        const {handlerId: taskId, rocrate: rocrateJson} = await launchTool(
             userInfo,
             toolId,
             datasetUrl,
@@ -250,8 +250,23 @@ app.post("/api/coordinator/start-task", async (req, res) => {
             return res.status(500).json({error: "No task_id returned"});
         }
 
-        // 3️⃣ Return task ID for SSE tracking
-        res.json(taskId);
+        // The RO-Crate the dispatcher was sent, parsed back into an object so the
+        // client can offer it as a download on success too (mirrors the crate the
+        // failure path already returns).
+        let rocrate: Record<string, unknown> | null = null;
+        if (rocrateJson) {
+            try {
+                const parsed: unknown = JSON.parse(rocrateJson);
+                if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+                    rocrate = parsed as Record<string, unknown>;
+                }
+            } catch {
+                // Leave the crate out rather than hand back an unparseable value.
+            }
+        }
+
+        // 3️⃣ Return task ID (and crate) for SSE tracking
+        res.json({taskId, rocrate});
     } catch (err) {
         // A launch the dispatcher rejected carries the RO-Crate it was sent. Reply with the
         // reason and the crate as separate fields, and keep the crate out of the log.
