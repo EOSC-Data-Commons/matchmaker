@@ -213,10 +213,11 @@ export const DataplayerPage = () => {
                     // console.warn(data.state);
                 },
 
-                onSuccess: () => {
+                onSuccess: (rocrate) => {
                     // The launch events are named by tool and dataset; this one is
                     // named by repository, so analyses can be counted per data source.
                     trackEvent('Data Player', 'dataset_analysed', datasetRepo);
+                    setRocrateDownload(rocrate);
                     setCurrentStep("monitoring");
                     setStatusMessage("Virtual Research Environment task completed!");
                 },
