@@ -4,6 +4,7 @@ import {
     fetchFilesMetaByDatasetHandle,
     getDispatchResultById,
     getToolById,
+    LaunchTaskError,
     matchToolsByDescription,
     searchToolsByText,
     startLaunchTask,
@@ -99,7 +100,9 @@ export function useTaskLauncher() {
                     es.close();
                     esRef.current = null;
                     reportFailure(data.state);
-                    callbacks.onError(new Error(`Task failed with state: ${data.state}`));
+                    // Hand back the crate the task was started with, so the user can
+                    // still submit it themselves.
+                    callbacks.onError(new LaunchTaskError(`Task failed with state: ${data.state}`, rocrate));
                 }
             });
 

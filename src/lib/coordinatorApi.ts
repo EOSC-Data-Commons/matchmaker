@@ -229,8 +229,9 @@ export interface LaunchTaskResult {
     rocrate: string | null;
 }
 
-// Error thrown when the coordinator fails to start a task, carrying the RO-Crate
-// the dispatcher rejected (as indented JSON) when there was one.
+// Error for a launch that failed, either because the coordinator could not start the
+// task or because the dispatcher ended it in EXCEPTION or DROPPED. Carries the RO-Crate
+// the dispatcher was sent (as indented JSON) when there was one.
 export class LaunchTaskError extends Error {
     constructor(message: string, public readonly rocrate: string | null = null) {
         super(message);

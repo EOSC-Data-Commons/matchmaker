@@ -61,6 +61,11 @@ export type PreviewKindName = 'text' | 'csv' | 'pdf' | 'image' | 'none';
  * The suggestions were reported as `file_match` while they were matched on the dataset's files.
  */
 export type ToolListOrigin = 'description_match' | 'text_search';
+/**
+ * How the launch whose RO-Crate was downloaded ended: the tool was ready, or the launch failed
+ * (rejected by the dispatcher, or ended by it in EXCEPTION or DROPPED).
+ */
+export type RocrateOutcome = 'succeeded' | 'failed';
 export type FairRequest = 'new' | 'recheck' | 'retry';
 export type FairOutcome = 'completed' | 'completed_with_errors' | 'cached';
 /** `unavailable` is the assessment service answering that it is down, as opposed to not answering. */
@@ -167,8 +172,12 @@ export interface EventCatalogue {
         dataset_analysed: string;
         step_back: 'reselect_tool' | 'back_to_config' | 'start_over';
         file_downloaded: PreviewKindName;
-        /** Name: tool name. The user downloaded the RO-Crate of a launch the dispatcher rejected. */
-        rocrate_downloaded: string;
+        /**
+         * Name: `<outcome>:<tool name>`. The user downloaded the RO-Crate the dispatcher was sent.
+         * The outcome goes first, from a fixed set, so a colon in a tool name cannot shift it.
+         * Before 0.15.2 the name was the tool name alone, and only failed launches offered the crate.
+         */
+        rocrate_downloaded: `${RocrateOutcome}:${string}`;
     };
     'File Preview': {
         opened: PreviewKindName;

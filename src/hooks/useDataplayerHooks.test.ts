@@ -5,6 +5,7 @@ import {server} from "@/test/msw/server";
 import {datasetFilesHandle, useDataset, useDatasetToQueryTool, useTaskLauncher} from "./useDataplayerHooks";
 import type {FileMeta, ToolConfig} from "@/types/dataplayerTypes";
 import {cacheDatasetDescription} from "@/lib/datasetCache";
+import {LaunchTaskError} from "@/lib/coordinatorApi";
 
 describe("datasetFilesHandle", () => {
     it("prefers the filedb record identifier over the dataset URL", () => {
@@ -137,6 +138,22 @@ describe("useTaskLauncher analytics", () => {
         const [failed] = events().filter(c => c[2] === "launch_failed");
         expect(failed.slice(0, 4)).toEqual(["trackEvent", "Data Player", "launch_failed", "Jupyter:EXCEPTION:10.1/x"]);
         expect(typeof failed[4]).toBe("number");
+    });
+
+    it("keeps the RO-Crate of a started task the dispatcher then ended in EXCEPTION", async () => {
+        const crate = {"@graph": [{"@id": "#author-dispatcher"}]};
+        server.use(http.post("/api/coordinator/start-task", () =>
+            HttpResponse.json({taskId: "task-1", rocrate: crate}),
+        ));
+        const cb = callbacks();
+        const es = await startLaunch(cb);
+        act(() => es.emit("EXCEPTION"));
+        await waitFor(() => expect(cb.onError).toHaveBeenCalled());
+
+        const err = cb.onError.mock.calls[0][0];
+        expect(err).toBeInstanceOf(LaunchTaskError);
+        expect(err.message).toBe("Task failed with state: EXCEPTION");
+        expect(err.rocrate).toBe(JSON.stringify(crate, null, 2));
     });
 
     it("reports a broken status stream as such", async () => {
