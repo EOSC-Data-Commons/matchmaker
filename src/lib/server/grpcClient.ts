@@ -273,7 +273,7 @@ function makeAuthMetadata(token: string): grpc.Metadata {
 export async function fetchDatasetFilesFromDatahuggerByUrl(
     query: DatasetFilesQuery,
     token: string,
-): Promise<FileMeta[]> {
+): Promise<{ files: FileMeta[]; source: string | null }> {
     const metadata = makeAuthMetadata(token);
 
     // XXX: in-efficient, create client as singlton
@@ -288,6 +288,9 @@ export async function fetchDatasetFilesFromDatahuggerByUrl(
     return new Promise((resolve, reject) => {
         const call = client.browseDatasetByUrl(request, metadata);
         const files: FileMeta[] = [];
+        // Where the listing came from (filedb vs datahugger), reported in the
+        // dataset's `source` tag at the start of the stream.
+        let source: string | null = null;
 
         call.on("data", (resp: BrowseDatasetResponse) => {
             if (resp.fileEntry) {
@@ -296,6 +299,7 @@ export async function fetchDatasetFilesFromDatahuggerByUrl(
             }
 
             if (resp.datasetInfo) {
+                source = resp.datasetInfo.tags?.source ?? null;
                 return;
             }
 
@@ -314,7 +318,7 @@ export async function fetchDatasetFilesFromDatahuggerByUrl(
         });
 
         call.on("end", () => {
-            resolve(files);
+            resolve({files, source});
         });
 
         call.on("error", (err: grpc.ServiceError) => {

@@ -141,10 +141,12 @@ export function useDataset(query: DatasetFilesQuery | null, enabled: boolean = t
     const [isFilesLoading, setIsFilesLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [files, setFiles] = useState<FileMeta[]>([]);
+    const [source, setSource] = useState<string | null>(null);
 
     const resetDataset = () => {
         setFiles([]);
         setError(null);
+        setSource(null);
     };
 
     useEffect(() => {
@@ -162,8 +164,9 @@ export function useDataset(query: DatasetFilesQuery | null, enabled: boolean = t
             console.log("Start loading");
             try {
                 setIsFilesLoading(true);
-                const fetchedFiles = await fetchFilesMetaByDatasetHandle(query);
+                const {files: fetchedFiles, source: fetchedSource} = await fetchFilesMetaByDatasetHandle(query);
                 setFiles(fetchedFiles);
+                setSource(fetchedSource);
                 // Zero included: an empty listing is a finding about the repository.
                 trackEvent('Data Player', 'files_loaded', repo, fetchedFiles.length);
             } catch (err) {
@@ -179,7 +182,7 @@ export function useDataset(query: DatasetFilesQuery | null, enabled: boolean = t
         load();
     }, [query, enabled, repo]);
 
-    return {isFilesLoading, files, error, resetDataset};
+    return {isFilesLoading, files, source, error, resetDataset};
 }
 
 /**
