@@ -55,6 +55,17 @@ export interface FileMeta {
     mimetype?: string;
 }
 
+/**
+ * Everything the matchmaker knows about how to locate a dataset's files. Sent to
+ * the coordinator (req-packager) as-is; it is the coordinator that decides which
+ * of these to use to look the files up in filedb.
+ */
+export interface DatasetFilesQuery {
+    datasetUrl: string | null;
+    recordId: string | null;
+    harvestUrl: string | null;
+}
+
 export type TaskId = string;
 
 export interface DispatchResult {
