@@ -2,8 +2,15 @@ import {describe, expect, it} from "vitest";
 import {http, HttpResponse} from "msw";
 import {server} from "@/test/msw/server";
 
-import {LaunchTaskError, searchToolsByText, startLaunchTask, ToolRegistryUnavailableError} from "./coordinatorApi";
+import {
+    fetchFilesMetaByDatasetHandle,
+    LaunchTaskError,
+    searchToolsByText,
+    startLaunchTask,
+    ToolRegistryUnavailableError,
+} from "./coordinatorApi";
 import type {UserInfo} from "@/types/user.ts";
+import type {DatasetFilesQuery} from "@/types/dataplayerTypes";
 
 describe("searchToolsByText", () => {
     const searchFails = (body: unknown, status: number) =>
@@ -112,5 +119,36 @@ describe("startLaunchTask", () => {
         const err = await launchError();
         expect(err.message).toBe("Failed to start task: 502 Bad Gateway");
         expect(err.rocrate).toBeNull();
+    });
+});
+
+describe("fetchFilesMetaByDatasetHandle", () => {
+    // The query string the files route received.
+    const listFiles = async (query: DatasetFilesQuery): Promise<Record<string, string>> => {
+        const seen: {params?: URLSearchParams} = {};
+        server.use(http.get("/api/coordinator/files", ({request}) => {
+            seen.params = new URL(request.url).searchParams;
+            return HttpResponse.json([]);
+        }));
+        await fetchFilesMetaByDatasetHandle(query);
+        return Object.fromEntries(seen.params ?? []);
+    };
+
+    it("sends the dataset URL whole, with the filedb record identifier and its harvest endpoint", async () => {
+        // SwissUbase keys its files in filedb by a UUID, so without the pair they are not found.
+        expect(await listFiles({
+            datasetUrl: "https://doi.org/10.48573/rj5j-ep33",
+            recordId: "3d0ddad2-4f12-4250-9c86-e9c231f98cf6",
+            harvestUrl: "https://www.swissubase.ch/oai-pmh/v1/oai",
+        })).toEqual({
+            handle: "https://doi.org/10.48573/rj5j-ep33",
+            recordId: "3d0ddad2-4f12-4250-9c86-e9c231f98cf6",
+            harvestUrl: "https://www.swissubase.ch/oai-pmh/v1/oai",
+        });
+    });
+
+    it("sends only the dataset URL when the search record had no record identifier", async () => {
+        expect(await listFiles({datasetUrl: "https://doi.org/10.15468/1wruh4", recordId: null, harvestUrl: null}))
+            .toEqual({handle: "https://doi.org/10.15468/1wruh4"});
     });
 });
