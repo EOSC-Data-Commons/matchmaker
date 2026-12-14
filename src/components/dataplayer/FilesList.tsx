@@ -10,7 +10,7 @@ interface FilesListProps {
 }
 
 const SOURCE_LABELS: Record<string, string> = {
-    filedb: 'File list from filedb',
+    filedb: 'File list from the harvested metadata',
     datahugger: 'File list fetched live from the source repository',
 };
 
@@ -52,7 +52,7 @@ export const FilesList = ({files, isFilesLoading, error, source}: FilesListProps
     return (
         <div className="flex flex-col gap-1">
             {source && (
-                <p className="text-xs font-light text-eosc-gray">
+                <p className="text-xs font-light text-[#646363]">
                     {SOURCE_LABELS[source] ?? `File list from ${source}`}
                 </p>
             )}
