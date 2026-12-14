@@ -88,7 +88,8 @@ export const DataplayerPage = () => {
     // Submission tracking
     const [statusMessage, setStatusMessage] = useState('');
     const [statusType, setStatusType] = useState<TaskState>('PENDING');
-    // RO-Crate JSON captured from a failed launch, offered to the user for download.
+    // RO-Crate JSON the dispatcher was sent, from a successful or failed launch, offered
+    // to the user for download.
     const [rocrateDownload, setRocrateDownload] = useState<string | null>(null);
 
     const [toolSearchText, setToolSearchText] = useState("");
@@ -213,10 +214,11 @@ export const DataplayerPage = () => {
                     // console.warn(data.state);
                 },
 
-                onSuccess: () => {
+                onSuccess: (rocrate) => {
                     // The launch events are named by tool and dataset; this one is
                     // named by repository, so analyses can be counted per data source.
                     trackEvent('Data Player', 'dataset_analysed', datasetRepo);
+                    setRocrateDownload(rocrate);
                     setCurrentStep("monitoring");
                     setStatusMessage("Virtual Research Environment task completed!");
                 },

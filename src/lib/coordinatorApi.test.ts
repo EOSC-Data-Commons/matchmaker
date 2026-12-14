@@ -65,9 +65,22 @@ const launchError = async (): Promise<LaunchTaskError> => {
 };
 
 describe("startLaunchTask", () => {
-    it("returns the task id of a started task", async () => {
-        server.use(http.post("/api/coordinator/start-task", () => HttpResponse.json("task-42")));
-        await expect(launch()).resolves.toBe("task-42");
+    it("returns the task id of a started task, with no crate when none was sent", async () => {
+        server.use(http.post("/api/coordinator/start-task", () =>
+            HttpResponse.json({taskId: "task-42", rocrate: null}),
+        ));
+        await expect(launch()).resolves.toEqual({taskId: "task-42", rocrate: null});
+    });
+
+    it("returns the RO-Crate the dispatcher was sent on a successful launch, indented", async () => {
+        const crate = {"@graph": [{"@id": "#author-dispatcher"}]};
+        server.use(http.post("/api/coordinator/start-task", () =>
+            HttpResponse.json({taskId: "task-42", rocrate: crate}),
+        ));
+        await expect(launch()).resolves.toEqual({
+            taskId: "task-42",
+            rocrate: JSON.stringify(crate, null, 2),
+        });
     });
 
     it("shows the dispatcher's reason and keeps the rejected RO-Crate, indented", async () => {

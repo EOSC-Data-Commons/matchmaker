@@ -466,6 +466,11 @@ export interface ToolTaskHandler {
 
 export interface LaunchToolResponse {
   handlerId: string;
+  /**
+   * The RO-Crate that was built and submitted to the dispatcher, as a JSON string.
+   * Set on a successful launch for the client (MM).
+   */
+  rocrate?: string | undefined;
 }
 
 export interface MonitorStateRequest {
@@ -3872,13 +3877,16 @@ export const ToolTaskHandler: MessageFns<ToolTaskHandler> = {
 };
 
 function createBaseLaunchToolResponse(): LaunchToolResponse {
-  return { handlerId: "" };
+  return { handlerId: "", rocrate: undefined };
 }
 
 export const LaunchToolResponse: MessageFns<LaunchToolResponse> = {
   encode(message: LaunchToolResponse, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.handlerId !== "") {
       writer.uint32(10).string(message.handlerId);
+    }
+    if (message.rocrate !== undefined) {
+      writer.uint32(18).string(message.rocrate);
     }
     return writer;
   },
@@ -3904,6 +3912,14 @@ export const LaunchToolResponse: MessageFns<LaunchToolResponse> = {
             message.handlerId = reader.string();
             continue;
           }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.rocrate = reader.string();
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -3923,6 +3939,7 @@ export const LaunchToolResponse: MessageFns<LaunchToolResponse> = {
         : isSet(object.handler_id)
         ? globalThis.String(object.handler_id)
         : "",
+      rocrate: isSet(object.rocrate) ? globalThis.String(object.rocrate) : undefined,
     };
   },
 
@@ -3930,6 +3947,9 @@ export const LaunchToolResponse: MessageFns<LaunchToolResponse> = {
     const obj: any = {};
     if (message.handlerId !== "") {
       obj.handlerId = message.handlerId;
+    }
+    if (message.rocrate !== undefined) {
+      obj.rocrate = message.rocrate;
     }
     return obj;
   },
@@ -3940,6 +3960,7 @@ export const LaunchToolResponse: MessageFns<LaunchToolResponse> = {
   fromPartial<I extends Exact<DeepPartial<LaunchToolResponse>, I>>(object: I): LaunchToolResponse {
     const message = createBaseLaunchToolResponse();
     message.handlerId = object.handlerId ?? "";
+    message.rocrate = object.rocrate ?? undefined;
     return message;
   },
 };

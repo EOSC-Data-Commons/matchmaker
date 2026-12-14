@@ -332,7 +332,7 @@ export async function launchTool(
     files: Record<string, FileEntry>,
     apikeys: Record<string, string>,
     token: string,
-): Promise<string> {
+): Promise<{ handlerId: string; rocrate: string | null }> {
     const metadata = makeAuthMetadata(token);
 
     // XXX: if I deploy the grpc server with client in the same NAT, I can use insecure channel, but if goes to ethz deployment, should not.
@@ -378,7 +378,10 @@ export async function launchTool(
                 return;
             }
 
-            resolve(response.handlerId);
+            resolve({
+                handlerId: response.handlerId,
+                rocrate: response.rocrate ?? null,
+            });
         });
     });
 }

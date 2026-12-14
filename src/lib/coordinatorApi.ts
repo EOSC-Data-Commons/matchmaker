@@ -178,7 +178,7 @@ export async function startLaunchTask(
     datasetTitle: string,
     slotMapping: Record<string, TypedValue>,
     files: Record<string, FileMeta>,
-): Promise<TaskId> {
+): Promise<LaunchTaskResult> {
     const payload: TypLaunchToolRequest = {
         userInfo,
         toolId,
@@ -214,12 +214,24 @@ export async function startLaunchTask(
         );
     }
 
-    const taskId: TaskId = await res.json();
-    return taskId;
+    const body: {taskId: TaskId; rocrate?: unknown} = await res.json();
+    const rocrate =
+        body?.rocrate && typeof body.rocrate === "object"
+            ? JSON.stringify(body.rocrate, null, 2)
+            : null;
+    return {taskId: body.taskId, rocrate};
 }
 
-// Error thrown when the coordinator fails to start a task, carrying the RO-Crate
-// the dispatcher rejected (as indented JSON) when there was one.
+/** The outcome of a successful launch: the task id to poll, plus the RO-Crate
+ *  the dispatcher was sent (as indented JSON) when one was returned. */
+export interface LaunchTaskResult {
+    taskId: TaskId;
+    rocrate: string | null;
+}
+
+// Error for a launch that failed, either because the coordinator could not start the
+// task or because the dispatcher ended it in EXCEPTION or DROPPED. Carries the RO-Crate
+// the dispatcher was sent (as indented JSON) when there was one.
 export class LaunchTaskError extends Error {
     constructor(message: string, public readonly rocrate: string | null = null) {
         super(message);
