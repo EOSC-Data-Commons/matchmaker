@@ -128,7 +128,7 @@ describe("fetchFilesMetaByDatasetHandle", () => {
         const seen: {params?: URLSearchParams} = {};
         server.use(http.get("/api/coordinator/files", ({request}) => {
             seen.params = new URL(request.url).searchParams;
-            return HttpResponse.json([]);
+            return HttpResponse.json({files: [], source: null});
         }));
         await fetchFilesMetaByDatasetHandle(query);
         return Object.fromEntries(seen.params ?? []);
@@ -150,5 +150,13 @@ describe("fetchFilesMetaByDatasetHandle", () => {
     it("sends only the dataset URL when the search record had no record identifier", async () => {
         expect(await listFiles({datasetUrl: "https://doi.org/10.15468/1wruh4", recordId: null, harvestUrl: null}))
             .toEqual({handle: "https://doi.org/10.15468/1wruh4"});
+    });
+
+    it("returns the files together with where the coordinator listed them from", async () => {
+        const file = {dataPath: "a.csv", filename: "a.csv", size: "1.0 KB", hash: null, hash_type: "", isDir: false};
+        server.use(http.get("/api/coordinator/files", () => HttpResponse.json({files: [file], source: "filedb"})));
+
+        await expect(fetchFilesMetaByDatasetHandle({datasetUrl: "https://doi.org/10.1/x", recordId: null, harvestUrl: null}))
+            .resolves.toEqual({files: [file], source: "filedb"});
     });
 });

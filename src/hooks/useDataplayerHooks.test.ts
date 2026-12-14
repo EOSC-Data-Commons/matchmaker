@@ -198,6 +198,15 @@ describe("useDataset analytics", () => {
         expect(events()).toContainEqual(["trackEvent", "Data Player", "files_loaded", "dans", 2]);
     });
 
+    it("hands on where the coordinator listed the files from", async () => {
+        server.use(http.get("/api/coordinator/files", () => HttpResponse.json({files: [file], source: "datahugger"})));
+        const {result} = renderHook(() => useDataset({datasetUrl: "https://doi.org/10.1/x", recordId: null, harvestUrl: null}, true, "dans"));
+
+        await waitFor(() => expect(result.current.isFilesLoading).toBe(false));
+        expect(result.current.source).toBe("datahugger");
+        expect(result.current.files).toHaveLength(1);
+    });
+
     it("reports a failed listing under the repository and the error kind", async () => {
         server.use(http.get("/api/coordinator/files", () => new HttpResponse(null, {status: 502})));
         const {result} = renderHook(() => useDataset({datasetUrl: "https://doi.org/10.1/x", recordId: null, harvestUrl: null}, true, "one"));
