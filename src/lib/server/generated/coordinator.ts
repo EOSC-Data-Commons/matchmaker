@@ -468,12 +468,9 @@ export interface LaunchToolResponse {
   handlerId: string;
   /**
    * The RO-Crate that was built and submitted to the dispatcher, as a JSON string.
-   * Set on a successful launch so the client can offer it for download/inspection,
-   * mirroring the crate already returned on failure.
+   * Set on a successful launch for the client (MM).
    */
-  rocrate?:
-    | string
-    | undefined;
+  rocrate?: string | undefined;
 }
 
 export interface MonitorStateRequest {
