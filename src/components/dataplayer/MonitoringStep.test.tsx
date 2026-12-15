@@ -16,6 +16,44 @@ afterEach(() => {
     delete (window as Partial<Window>)._paq;
 });
 
+describe("MonitoringStep environment", () => {
+    const card = (status: "READY" | "RUNNING", url: string | null) => render(
+        <MonitoringStep
+            statusType={status}
+            statusMessage="Status"
+            datasetTitle="A dataset"
+            datasetRef="10.5281/zenodo.123"
+            selectedToolId="tool-1"
+            toolConfig={{name: "OCR Test DaSch"} as ToolConfig}
+            taskId="task-1"
+            taskResult={url === null ? null : {url}}
+            onStartOver={() => {}}
+        />,
+    );
+
+    it("names the host the launched tool runs on once it is ready", () => {
+        card("READY", "https://usegalaxy.eu/workflow_landings/d8c78046?public=true");
+
+        expect(screen.getByText("Environment")).toBeInTheDocument();
+        expect(screen.getByText("usegalaxy.eu")).toBeInTheDocument();
+        expect(screen.queryByText(/placeholder/i)).not.toBeInTheDocument();
+    });
+
+    it("shows no environment while the tool is still being set up", () => {
+        card("RUNNING", null);
+
+        expect(screen.getByText("OCR Test DaSch")).toBeInTheDocument();
+        expect(screen.queryByText("Environment")).not.toBeInTheDocument();
+        expect(screen.queryByText(/placeholder/i)).not.toBeInTheDocument();
+    });
+
+    it("shows no environment when the tool link is not a URL", () => {
+        card("READY", "not a url");
+
+        expect(screen.queryByText("Environment")).not.toBeInTheDocument();
+    });
+});
+
 describe("MonitoringStep analytics", () => {
     it("names the opened tool together with the dataset it was launched on", async () => {
         render(
