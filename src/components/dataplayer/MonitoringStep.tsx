@@ -18,6 +18,18 @@ interface MonitoringStepProps {
     onBackToConfig?: () => void;
 }
 
+// Where the tool runs, read off the link the dispatcher returned for it (usegalaxy.eu, say).
+// Nothing says which environment a tool will run in before that link exists, so the card
+// shows no environment until then.
+const hostOf = (url: string | undefined): string | null => {
+    if (!url) return null;
+    try {
+        return new URL(url).host || null;
+    } catch {
+        return null;
+    }
+};
+
 export const MonitoringStep = ({
                                    statusType,
                                    statusMessage,
@@ -33,6 +45,7 @@ export const MonitoringStep = ({
                                }: MonitoringStepProps) => {
     const {trackEvent} = useMatomo();
     const toolName = toolConfig?.name ?? selectedToolId ?? 'unknown';
+    const environmentHost = hostOf(taskResult?.url);
 
     // Opening the launched tool is the conversion the whole flow exists for, and the
     // point where a tool is linked to a dataset; window.open hides it from Matomo's
@@ -112,9 +125,12 @@ export const MonitoringStep = ({
                             <p className="text-sm sm:text-base font-light text-eosc-text break-words mb-2">
                                 {toolConfig ? toolConfig.name : "Loading tool config..."}
                             </p>
-                            <p className="text-xs font-medium uppercase tracking-wider text-eosc-gray mb-1">Environment</p>
-                            <p className="text-sm font-light text-eosc-text break-words">(placeholder for VRE
-                                entity)</p>
+                            {environmentHost && (
+                                <>
+                                    <p className="text-xs font-medium uppercase tracking-wider text-eosc-gray mb-1">Environment</p>
+                                    <p className="text-sm font-light text-eosc-text break-words">{environmentHost}</p>
+                                </>
+                            )}
                         </div>
                     )}
                 </div>
