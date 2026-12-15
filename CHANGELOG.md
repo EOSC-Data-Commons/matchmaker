@@ -2,8 +2,15 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.15.2] - 14/12/2026
+## [0.16.0] - 15/12/2026
 
+- The Data Player now sends a dataset's full URL, its record identifier and the harvest endpoint the identifier
+  comes from when it lists the dataset's files, and leaves the lookup to the Coordinator: filedb by the record
+  identifier within its harvest endpoint first, then filedb by the bare DOI, then a live crawl of the dataset URL
+  through datahugger. Before, the record identifier was sent in place of the URL when the search record had one.
+- This needs the Coordinator from req-packager PR 30, so deploy that first. An older Coordinator ignores the new
+  fields and no longer gets the record identifier, so records it can only find by that identifier (SwissUbase,
+  DABAR) would list no files.
 - After a successful launch, the Data Player also offers "Download RO-Crate" next to "Open the tool", with the
   RO-Crate the dispatcher was sent. "Open the tool" is now the highlighted button. The download only shows when the
   Coordinator returns the crate; a Coordinator that does not yet do so shows "Open the tool" alone, as before.
@@ -15,7 +22,7 @@ All notable changes to this project will be documented in this file.
   alone before.
 - Raised the `minimatch` override to 11.0.10 and updated `protobufjs` (pulled in by `@grpc/grpc-js`) to 7.6.6,
   clearing the current npm audit advisories.
-- Updated the `req-packager` submodule.
+- Updated the `req-packager` submodule to the Coordinator with the new file lookup and the RO-Crate on launch success.
 
 ## [0.15.1] - 02/12/2026
 
