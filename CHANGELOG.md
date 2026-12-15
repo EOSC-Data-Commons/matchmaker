@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.16.2] - 15/12/2026
+
+- The Data Player shows above a dataset's file list where the list came from, as a coloured tag: the harvested
+  metadata, or a live fetch from the source repository by datahugger-ng, with a link to datahugger-ng.
+
 ## [0.16.1] - 15/12/2026
 
 - After a launch, the Data Player shows where the tool runs (for example usegalaxy.eu) instead of

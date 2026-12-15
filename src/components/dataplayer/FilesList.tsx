@@ -1,4 +1,4 @@
-import {LoaderIcon, FolderX} from 'lucide-react';
+import {LoaderIcon, FolderX, Database, Globe, Info} from 'lucide-react';
 import {FileMeta} from '@/types/dataplayerTypes';
 import {FileTree} from '@/components/dataplayer/FileTree';
 
@@ -9,9 +9,48 @@ interface FilesListProps {
     source?: string | null;
 }
 
-const SOURCE_LABELS: Record<string, string> = {
-    filedb: 'File list from the harvested metadata',
-    datahugger: 'File list fetched live from the source repository',
+const DATAHUGGER_NG_URL = 'https://github.com/EOSC-Data-Commons/datahugger-ng';
+
+// The icon stays left of the text, and the text (with its link) wraps as one sentence.
+const TAG = 'inline-flex items-start gap-1.5 self-start rounded-md border px-2.5 py-1 text-xs font-light';
+const ICON = 'h-3.5 w-3.5 shrink-0 mt-px';
+
+// Where the coordinator got the file list: filedb (the harvested metadata) or a live
+// crawl of the source repository by datahugger-ng. Shown as a coloured tag above the
+// list so the two can be told apart at a glance.
+const SourceLabel = ({source}: {source: string}) => {
+    if (source === 'filedb') {
+        return (
+            <p className={`${TAG} bg-blue-50 border-blue-200 text-blue-800`}>
+                <Database className={ICON} aria-hidden="true"/>
+                <span>File list from the harvested metadata</span>
+            </p>
+        );
+    }
+    if (source === 'datahugger') {
+        return (
+            <p className={`${TAG} bg-violet-50 border-violet-200 text-violet-800`}>
+                <Globe className={ICON} aria-hidden="true"/>
+                <span>
+                    File list fetched live from the source repository by{' '}
+                    <a
+                        href={DATAHUGGER_NG_URL}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="underline hover:text-violet-950"
+                    >
+                        datahugger-ng
+                    </a>
+                </span>
+            </p>
+        );
+    }
+    return (
+        <p className={`${TAG} bg-gray-50 border-gray-200 text-gray-700`}>
+            <Info className={ICON} aria-hidden="true"/>
+            <span>File list from {source}</span>
+        </p>
+    );
 };
 
 export const FilesList = ({files, isFilesLoading, error, source}: FilesListProps) => {
@@ -50,12 +89,8 @@ export const FilesList = ({files, isFilesLoading, error, source}: FilesListProps
     }
 
     return (
-        <div className="flex flex-col gap-1">
-            {source && (
-                <p className="text-xs font-light text-[#646363]">
-                    {SOURCE_LABELS[source] ?? `File list from ${source}`}
-                </p>
-            )}
+        <div className="flex flex-col gap-2">
+            {source && <SourceLabel source={source}/>}
             <FileTree files={files}/>
         </div>
     );

@@ -22,9 +22,24 @@ describe('FilesList source label', () => {
         expect(screen.getByText('data.csv')).toBeInTheDocument();
     });
 
-    it('says a datahugger listing was fetched live from the repository', () => {
+    it('says a datahugger listing was fetched live from the repository by datahugger-ng', () => {
         renderList('datahugger');
-        expect(screen.getByText('File list fetched live from the source repository')).toBeInTheDocument();
+        const label = screen.getByText(/^File list fetched live from the source repository by/);
+        expect(label).toHaveTextContent('File list fetched live from the source repository by datahugger-ng');
+        expect(screen.queryByText('File list from the harvested metadata')).not.toBeInTheDocument();
+    });
+
+    it('links datahugger-ng to its repository in a new tab', () => {
+        renderList('datahugger');
+        const link = screen.getByRole('link', {name: 'datahugger-ng'});
+        expect(link).toHaveAttribute('href', 'https://github.com/EOSC-Data-Commons/datahugger-ng');
+        expect(link).toHaveAttribute('target', '_blank');
+        expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    });
+
+    it('links nothing for a filedb listing', () => {
+        renderList('filedb');
+        expect(screen.queryByRole('link', {name: 'datahugger-ng'})).not.toBeInTheDocument();
     });
 
     it('names a source it does not know as it is', () => {
