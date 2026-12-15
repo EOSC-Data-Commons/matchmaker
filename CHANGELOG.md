@@ -2,6 +2,11 @@
 
 All notable changes to this project will be documented in this file.
 
+## [0.16.1] - 15/12/2026
+
+- After a launch, the Data Player shows where the tool runs (for example usegalaxy.eu) instead of
+  "(placeholder for VRE entity)".
+
 ## [0.16.0] - 15/12/2026
 
 - The Data Player shows the files of more datasets. When the harvested metadata has no file list for a dataset, the
