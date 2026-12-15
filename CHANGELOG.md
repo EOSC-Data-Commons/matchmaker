@@ -11,6 +11,11 @@ All notable changes to this project will be documented in this file.
 - This needs the Coordinator from req-packager PR 30, so deploy that first. An older Coordinator ignores the new
   fields and no longer gets the record identifier, so records it can only find by that identifier (SwissUbase,
   DABAR) would list no files.
+- The Data Player's file list can now say where it came from: "File list from the harvested metadata" when the
+  Coordinator found it in filedb, "File list fetched live from the source repository" when it crawled the dataset
+  through datahugger. The label only shows once the Coordinator reports the source (req-packager PR 31, not merged
+  yet); until then the file list looks as before. `/api/coordinator/files` now answers `{files, source}` instead of
+  a bare list.
 - After a successful launch, the Data Player also offers "Download RO-Crate" next to "Open the tool", with the
   RO-Crate the dispatcher was sent. "Open the tool" is now the highlighted button. The download only shows when the
   Coordinator returns the crate; a Coordinator that does not yet do so shows "Open the tool" alone, as before.
