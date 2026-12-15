@@ -1,7 +1,7 @@
 // This file serve the purpose to hide the grpc calls in a wrapped typed function for frontend to call
 
 import { UserInfo } from "@/hooks/useAuth";
-import {DispatchResult, FileMeta, TaskId, ToolConfig, TypedValue, TypLaunchToolRequest} from "../types/dataplayerTypes";
+import {DatasetFilesQuery, DispatchResult, FileMeta, TaskId, ToolConfig, TypedValue, TypLaunchToolRequest} from "../types/dataplayerTypes";
 import {ServerError} from "./api";
 
 /**
@@ -35,8 +35,24 @@ export async function matchToolsByDescription(
     return tools;
 }
 
-export async function fetchFilesMetaByDatasetHandle(handle: string): Promise<FileMeta[]> {
-    const res = await fetch(`/api/coordinator/files?handle=${encodeURIComponent(handle)}`);
+/** The file listing plus where it came from (filedb vs datahugger). */
+export interface FilesByDataset {
+    files: FileMeta[];
+    source: string | null;
+}
+
+export async function fetchFilesMetaByDatasetHandle(query: DatasetFilesQuery): Promise<FilesByDataset> {
+    const params = new URLSearchParams();
+    if (query.datasetUrl) {
+        params.set("handle", query.datasetUrl);
+    }
+    if (query.recordId) {
+        params.set("recordId", query.recordId);
+    }
+    if (query.harvestUrl) {
+        params.set("harvestUrl", query.harvestUrl);
+    }
+    const res = await fetch(`/api/coordinator/files?${params}`);
 
     if (!res.ok) {
         // A 5xx is the coordinator or the repository failing, which analytics
@@ -46,8 +62,8 @@ export async function fetchFilesMetaByDatasetHandle(handle: string): Promise<Fil
         throw new Error(`File listing rejected for dataset handle: ${res.status} ${res.statusText}`);
     }
 
-    const files: FileMeta[] = await res.json();
-    return files;
+    const {files, source}: {files: FileMeta[]; source: string | null} = await res.json();
+    return {files, source};
 }
 
 /** A preview request the proxy will reject, carrying the status so the UI can

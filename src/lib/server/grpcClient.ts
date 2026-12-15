@@ -39,7 +39,7 @@ export {
     ToolState_State,
 } from "./generated/coordinator";
 
-import type {FileMeta, InputParameterTyp, ToolSlot, TypedValue, ToolTyp} from "../../types/dataplayerTypes.ts";
+import type {DatasetFilesQuery, FileMeta, InputParameterTyp, ToolSlot, TypedValue, ToolTyp} from "../../types/dataplayerTypes.ts";
 import { UserInfo } from "@/hooks/useAuth.ts";
 
 /**
@@ -271,21 +271,26 @@ function makeAuthMetadata(token: string): grpc.Metadata {
 // this one goes to datahugger to get file metadata, it will merge into filemetrix requset
 // to let it routing the data source.
 export async function fetchDatasetFilesFromDatahuggerByUrl(
-    handle: string,
+    query: DatasetFilesQuery,
     token: string,
-): Promise<FileMeta[]> {
+): Promise<{ files: FileMeta[]; source: string | null }> {
     const metadata = makeAuthMetadata(token);
 
     // XXX: in-efficient, create client as singlton
     const client = getDatasetClient();
 
     const request: BrowseDatasetByUrlRequest = {
-        url: handle,
+        url: query.datasetUrl ?? "",
+        recordIdentifier: query.recordId ?? undefined,
+        harvestUrl: query.harvestUrl ?? undefined,
     };
 
     return new Promise((resolve, reject) => {
         const call = client.browseDatasetByUrl(request, metadata);
         const files: FileMeta[] = [];
+        // Where the listing came from (filedb vs datahugger), reported in the
+        // dataset's `source` tag at the start of the stream.
+        let source: string | null = null;
 
         call.on("data", (resp: BrowseDatasetResponse) => {
             if (resp.fileEntry) {
@@ -294,6 +299,7 @@ export async function fetchDatasetFilesFromDatahuggerByUrl(
             }
 
             if (resp.datasetInfo) {
+                source = resp.datasetInfo.tags?.source ?? null;
                 return;
             }
 
@@ -312,7 +318,7 @@ export async function fetchDatasetFilesFromDatahuggerByUrl(
         });
 
         call.on("end", () => {
-            resolve(files);
+            resolve({files, source});
         });
 
         call.on("error", (err: grpc.ServiceError) => {

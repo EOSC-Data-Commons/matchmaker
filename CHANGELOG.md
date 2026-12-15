@@ -2,14 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
-## [0.15.2] - 14/12/2026
+## [0.16.0] - 15/12/2026
 
-- After a successful launch, the Data Player also offers "Download RO-Crate" next to "Open the tool", with the
-  RO-Crate the dispatcher was sent. "Open the tool" is now the highlighted button. The download only shows when the
-  Coordinator returns the crate; a Coordinator that does not yet do so shows "Open the tool" alone, as before.
-- When a launched task fails later (the dispatcher ends it in `EXCEPTION` or `DROPPED`), the Data Player now also
-  offers the RO-Crate it was started with, so it can be submitted at player.eosc-data-commons.eu. Before, the crate
-  was only offered when the dispatcher rejected the launch outright.
+- The Data Player shows the files of more datasets. When the harvested metadata has no file list for a dataset, the
+  list is now fetched from the dataset's repository instead of staying empty.
+- After a successful launch, the Data Player also offers "Download RO-Crate" next to "Open the tool". "Open the
+  tool" is now the highlighted button.
+- When a launched task fails later, the Data Player now also offers the RO-Crate it was started with, so it can be
+  submitted at player.eosc-data-commons.eu. Before, the crate was only offered when the launch was rejected outright.
 - Matomo: `rocrate_downloaded` is now named `<outcome>:<tool name>`, the outcome being `succeeded` or `failed`, so
   downloads after a successful launch can be told apart from those after a failed one. It was named by the tool
   alone before.

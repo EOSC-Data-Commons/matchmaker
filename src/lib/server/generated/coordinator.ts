@@ -68,6 +68,19 @@ export interface BrowseDatasetRequest {
 
 export interface BrowseDatasetByUrlRequest {
   url: string;
+  /**
+   * filedb record identifier, when the matchmaker knows it. Together with
+   * `harvest_url` it is filedb's unique key for a record, used by repositories
+   * (DABAR, SwissUbase, DaSCH, ...) that do not key files by the dataset URL.
+   */
+  recordIdentifier?:
+    | string
+    | undefined;
+  /**
+   * OAI-PMH harvest endpoint the record identifier belongs to. Only set when
+   * `record_identifier` is set: the identifier is only unique per endpoint.
+   */
+  harvestUrl?: string | undefined;
 }
 
 export interface BrowseDatasetResponse {
@@ -854,13 +867,19 @@ export const BrowseDatasetRequest: MessageFns<BrowseDatasetRequest> = {
 };
 
 function createBaseBrowseDatasetByUrlRequest(): BrowseDatasetByUrlRequest {
-  return { url: "" };
+  return { url: "", recordIdentifier: undefined, harvestUrl: undefined };
 }
 
 export const BrowseDatasetByUrlRequest: MessageFns<BrowseDatasetByUrlRequest> = {
   encode(message: BrowseDatasetByUrlRequest, writer: BinaryWriter = new BinaryWriter()): BinaryWriter {
     if (message.url !== "") {
       writer.uint32(10).string(message.url);
+    }
+    if (message.recordIdentifier !== undefined) {
+      writer.uint32(18).string(message.recordIdentifier);
+    }
+    if (message.harvestUrl !== undefined) {
+      writer.uint32(26).string(message.harvestUrl);
     }
     return writer;
   },
@@ -886,6 +905,22 @@ export const BrowseDatasetByUrlRequest: MessageFns<BrowseDatasetByUrlRequest> = 
             message.url = reader.string();
             continue;
           }
+          case 2: {
+            if (tag !== 18) {
+              break;
+            }
+
+            message.recordIdentifier = reader.string();
+            continue;
+          }
+          case 3: {
+            if (tag !== 26) {
+              break;
+            }
+
+            message.harvestUrl = reader.string();
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -899,13 +934,31 @@ export const BrowseDatasetByUrlRequest: MessageFns<BrowseDatasetByUrlRequest> = 
   },
 
   fromJSON(object: any): BrowseDatasetByUrlRequest {
-    return { url: isSet(object.url) ? globalThis.String(object.url) : "" };
+    return {
+      url: isSet(object.url) ? globalThis.String(object.url) : "",
+      recordIdentifier: isSet(object.recordIdentifier)
+        ? globalThis.String(object.recordIdentifier)
+        : isSet(object.record_identifier)
+        ? globalThis.String(object.record_identifier)
+        : undefined,
+      harvestUrl: isSet(object.harvestUrl)
+        ? globalThis.String(object.harvestUrl)
+        : isSet(object.harvest_url)
+        ? globalThis.String(object.harvest_url)
+        : undefined,
+    };
   },
 
   toJSON(message: BrowseDatasetByUrlRequest): unknown {
     const obj: any = {};
     if (message.url !== "") {
       obj.url = message.url;
+    }
+    if (message.recordIdentifier !== undefined) {
+      obj.recordIdentifier = message.recordIdentifier;
+    }
+    if (message.harvestUrl !== undefined) {
+      obj.harvestUrl = message.harvestUrl;
     }
     return obj;
   },
@@ -916,6 +969,8 @@ export const BrowseDatasetByUrlRequest: MessageFns<BrowseDatasetByUrlRequest> = 
   fromPartial<I extends Exact<DeepPartial<BrowseDatasetByUrlRequest>, I>>(object: I): BrowseDatasetByUrlRequest {
     const message = createBaseBrowseDatasetByUrlRequest();
     message.url = object.url ?? "";
+    message.recordIdentifier = object.recordIdentifier ?? undefined;
+    message.harvestUrl = object.harvestUrl ?? undefined;
     return message;
   },
 };

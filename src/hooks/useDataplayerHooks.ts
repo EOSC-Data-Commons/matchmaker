@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef, useState, useSyncExternalStore} from 'react';
-import {DispatchResult, FileMeta, TaskStatus, ToolConfig, TypedValue} from '@/types/dataplayerTypes';
+import {DatasetFilesQuery, DispatchResult, FileMeta, TaskStatus, ToolConfig, TypedValue} from '@/types/dataplayerTypes';
 import {
     fetchFilesMetaByDatasetHandle,
     getDispatchResultById,
@@ -126,23 +126,27 @@ export const areAllParametersMapped = (
 };
 
 /**
- * The handle to list a dataset's files by. The coordinator looks filedb up by exactly this
- * value, keyed by the OAI-PMH record identifier: the record identifier when the search page
- * sent one, else `datasetId` as it is. A doi.org `datasetId` keeps its `https://doi.org/`
- * prefix, because the coordinator expects the full DOI URL.
+ * The pieces the coordinator needs to list a dataset's files. The matchmaker
+ * passes everything it knows through verbatim and leaves the choice to the
+ * coordinator: `recordId` + `harvestUrl` is filedb's unique key for a record,
+ * while `datasetUrl` is the canonical URL and the fallback for a datahugger crawl.
+ * A doi.org `datasetUrl` keeps its `https://doi.org/` prefix: the coordinator
+ * strips it itself for its filedb lookup and needs the full URL for datahugger.
  */
-export function datasetFilesHandle(datasetId: string | null, recordId: string | null): string | null {
-    return recordId?.trim() || datasetId;
+export function datasetFilesQuery(datasetUrl: string | null, recordId: string | null, harvestUrl: string | null): DatasetFilesQuery {
+    return {datasetUrl, recordId, harvestUrl};
 }
 
-export function useDataset(datasetHandle: string | null, enabled: boolean = true, repo: string = 'unknown') {
+export function useDataset(query: DatasetFilesQuery | null, enabled: boolean = true, repo: string = 'unknown') {
     const [isFilesLoading, setIsFilesLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
     const [files, setFiles] = useState<FileMeta[]>([]);
+    const [source, setSource] = useState<string | null>(null);
 
     const resetDataset = () => {
         setFiles([]);
         setError(null);
+        setSource(null);
     };
 
     useEffect(() => {
@@ -152,7 +156,7 @@ export function useDataset(datasetHandle: string | null, enabled: boolean = true
         if (!enabled) return;
 
         const load = async () => {
-            if (!datasetHandle) {
+            if (!query?.datasetUrl) {
                 setIsFilesLoading(false);
                 setError("No dataset ID provided");
                 return;
@@ -160,8 +164,9 @@ export function useDataset(datasetHandle: string | null, enabled: boolean = true
             console.log("Start loading");
             try {
                 setIsFilesLoading(true);
-                const fetchedFiles = await fetchFilesMetaByDatasetHandle(datasetHandle);
+                const {files: fetchedFiles, source: fetchedSource} = await fetchFilesMetaByDatasetHandle(query);
                 setFiles(fetchedFiles);
+                setSource(fetchedSource);
                 // Zero included: an empty listing is a finding about the repository.
                 trackEvent('Data Player', 'files_loaded', repo, fetchedFiles.length);
             } catch (err) {
@@ -175,9 +180,9 @@ export function useDataset(datasetHandle: string | null, enabled: boolean = true
         };
 
         load();
-    }, [datasetHandle, enabled, repo]);
+    }, [query, enabled, repo]);
 
-    return {isFilesLoading, files, error, resetDataset};
+    return {isFilesLoading, files, source, error, resetDataset};
 }
 
 /**

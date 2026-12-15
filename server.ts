@@ -542,20 +542,25 @@ app.get("/api/coordinator/files", async (req, res) => {
     if (!handle) {
         return res.status(400).json({error: "Missing handle parameter"});
     }
+    const recordId = queryString(req.query.recordId) ?? null;
+    const harvestUrl = queryString(req.query.harvestUrl) ?? null;
 
     // TODO: cache entry, inmemory from start, and maybe move to use redis in production.
 
     try {
         const token = getEgiToken(req);
         // XXX: where error goes if url is invalid?? Should we give this to user??
-        const files = await fetchDatasetFilesFromDatahuggerByUrl(handle, token);
+        const {files, source} = await fetchDatasetFilesFromDatahuggerByUrl(
+            {datasetUrl: handle, recordId, harvestUrl},
+            token,
+        );
         // SSRF guard for the preview proxy: sign every download URL we emit so
         // the proxy can later prove a URL came from us, without holding state
         // that a sibling pm2 worker would not see.
         for (const file of files) {
             if (file.downloadUrl) file.previewSig = signPreviewUrl(file.downloadUrl);
         }
-        res.json(files);
+        res.json({files, source});
     } catch (err) {
         console.error("Error fetching files:", err);
         res.status(500).json({error: "Failed to fetch files"});
