@@ -4,30 +4,18 @@ All notable changes to this project will be documented in this file.
 
 ## [0.16.0] - 15/12/2026
 
-- The Data Player now sends a dataset's full URL, its record identifier and the harvest endpoint the identifier
-  comes from when it lists the dataset's files, and leaves the lookup to the Coordinator: filedb by the record
-  identifier within its harvest endpoint first, then filedb by the bare DOI, then a live crawl of the dataset URL
-  through datahugger. Before, the record identifier was sent in place of the URL when the search record had one.
-- This needs the Coordinator from req-packager PR 30, so deploy that first. An older Coordinator ignores the new
-  fields and no longer gets the record identifier, so records it can only find by that identifier (SwissUbase,
-  DABAR) would list no files.
-- The Data Player's file list can now say where it came from: "File list from the harvested metadata" when the
-  Coordinator found it in filedb, "File list fetched live from the source repository" when it crawled the dataset
-  through datahugger. The label only shows once the Coordinator reports the source (req-packager PR 31, not merged
-  yet); until then the file list looks as before. `/api/coordinator/files` now answers `{files, source}` instead of
-  a bare list.
-- After a successful launch, the Data Player also offers "Download RO-Crate" next to "Open the tool", with the
-  RO-Crate the dispatcher was sent. "Open the tool" is now the highlighted button. The download only shows when the
-  Coordinator returns the crate; a Coordinator that does not yet do so shows "Open the tool" alone, as before.
-- When a launched task fails later (the dispatcher ends it in `EXCEPTION` or `DROPPED`), the Data Player now also
-  offers the RO-Crate it was started with, so it can be submitted at player.eosc-data-commons.eu. Before, the crate
-  was only offered when the dispatcher rejected the launch outright.
+- The Data Player shows the files of more datasets. When the harvested metadata has no file list for a dataset, the
+  list is now fetched from the dataset's repository instead of staying empty.
+- After a successful launch, the Data Player also offers "Download RO-Crate" next to "Open the tool". "Open the
+  tool" is now the highlighted button.
+- When a launched task fails later, the Data Player now also offers the RO-Crate it was started with, so it can be
+  submitted at player.eosc-data-commons.eu. Before, the crate was only offered when the launch was rejected outright.
 - Matomo: `rocrate_downloaded` is now named `<outcome>:<tool name>`, the outcome being `succeeded` or `failed`, so
   downloads after a successful launch can be told apart from those after a failed one. It was named by the tool
   alone before.
 - Raised the `minimatch` override to 11.0.10 and updated `protobufjs` (pulled in by `@grpc/grpc-js`) to 7.6.6,
   clearing the current npm audit advisories.
-- Updated the `req-packager` submodule to the Coordinator with the new file lookup and the RO-Crate on launch success.
+- Updated the `req-packager` submodule.
 
 ## [0.15.1] - 02/12/2026
 
