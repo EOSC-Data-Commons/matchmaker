@@ -7,6 +7,7 @@ import {createProxyMiddleware} from "http-proxy-middleware";
 import {createRequestHandler} from "@react-router/express";
 
 import {
+    COORDINATOR_CHANNEL_CONFIDENTIAL,
     fetchDatasetFilesFromDatahuggerByUrl,
     fileMetaToFileEntry,
     getDataplayerClient,
@@ -30,6 +31,7 @@ import {isSafePublicUrl, resolvesToPublicAddress} from "./src/lib/server/preview
 import {isLoginPath, withIdpHint} from "./src/lib/server/idpHint";
 import {splitLaunchError} from "./src/lib/server/launchError";
 import {toolRegistryFailure} from "./src/lib/server/toolSearchError";
+import {fetchLlmToken, llmTokenMetadata} from "./src/lib/server/llmToken";
 
 import type {
     ApiKeysResponse,
@@ -401,9 +403,13 @@ const matchAiRateLimit = rateLimit({
 // search page left for it in localStorage (`src/lib/datasetCache.ts`), already plain text. A client
 // can post anything, so the length is capped here again before it reaches the LLM (`matchText`,
 // which deliberately does not parse HTML: see there).
+//
+// The user's own LLM token goes along as gRPC metadata, so the tool registry can call the LLM as
+// that user (EGI Jira EDCWP3-15; see `src/lib/server/llmToken.ts`). Without one, it uses its own key.
 app.post("/api/coordinator/tool/match_ai", matchAiRateLimit, async (req, res) => {
+    let accessToken: string;
     try {
-        getEgiToken(req);
+        accessToken = getEgiToken(req);
     } catch {
         res.status(401).json({error: "Log in to get tool suggestions"});
         return;
@@ -424,8 +430,11 @@ app.post("/api/coordinator/tool/match_ai", matchAiRateLimit, async (req, res) =>
     try {
         const client = getToolSrcClient();
         const grpc_req: MatchToolsByDescriptionRequest = {text};
+        const llmToken = COORDINATOR_CHANNEL_CONFIDENTIAL
+            ? await fetchLlmToken(SEARCH_API_URL, accessToken)
+            : undefined;
 
-        client.matchToolsByDescription(grpc_req, (err, response) => {
+        client.matchToolsByDescription(grpc_req, llmTokenMetadata(llmToken), (err, response) => {
             if (err) {
                 console.error(err);
                 res.status(grpcErrorToHttpStatus(err)).json({error: err.message || String(err)});

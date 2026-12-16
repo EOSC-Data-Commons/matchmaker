@@ -40,6 +40,7 @@ export {
 } from "./generated/coordinator";
 
 import type {DatasetFilesQuery, FileMeta, InputParameterTyp, ToolSlot, TypedValue, ToolTyp} from "../../types/dataplayerTypes.ts";
+import {isLoopbackGrpcTarget} from "./llmToken";
 import { UserInfo } from "@/hooks/useAuth.ts";
 
 /**
@@ -102,6 +103,18 @@ const channel: grpc.ChannelCredentials =
     GRPC_TARGET === CLOUD_GRPC_TARGET
         ? grpc.credentials.createSsl()
         : grpc.credentials.createInsecure();
+
+/**
+ * Whether the channel to the Coordinator may carry the user's LLM token: TLS, or a plaintext channel
+ * that stays on this machine. A plaintext channel to another host, even inside a private network,
+ * does not get it, and tool matching then runs without it (see `src/lib/server/llmToken.ts`).
+ */
+export const COORDINATOR_CHANNEL_CONFIDENTIAL =
+    GRPC_TARGET === CLOUD_GRPC_TARGET || isLoopbackGrpcTarget(GRPC_TARGET);
+
+if (!COORDINATOR_CHANNEL_CONFIDENTIAL) {
+    console.warn(`The Coordinator at ${GRPC_TARGET} is reached without TLS: per-user LLM tokens will not be sent to it`);
+}
 
 // ---------------------------------------------------------------------------
 // Types
